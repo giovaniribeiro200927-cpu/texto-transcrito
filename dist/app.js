@@ -1,15 +1,6 @@
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 const byId = id => document.getElementById(id);
 
-// Efeito de brilho nos botões acompanhando o cursor
-document.addEventListener('mousemove', e => {
-  const el = e.target.closest('button, .button');
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty('--mx', ((e.clientX - r.left) / r.width  * 100) + '%');
-  el.style.setProperty('--my', ((e.clientY - r.top)  / r.height * 100) + '%');
-});
-
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const characters  = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
 const columns     = 10;
@@ -254,7 +245,7 @@ function updateSourceMode() {
   byId('sourceGuide').hidden = manuscript;
   byId('manuscriptGuide').hidden = !manuscript;
   byId('template').hidden = manuscript;
-  byId('uploadLabel').textContent = manuscript ? '📷 Enviar foto do caderno' : '📷 Enviar foto da folha modelo';
+  byId('uploadLabel').textContent = manuscript ? 'Enviar foto do caderno' : 'Enviar foto da folha modelo';
 }
 
 byId('sourceMode').onchange = () => {
@@ -888,7 +879,7 @@ function render() {
 
   const count = pages.children.length;
   byId('pageCount').textContent = count === 1 ? '1 página A4' : `${count} páginas A4`;
-  byId('png').textContent = count === 1 ? '⬇ PNG' : '⬇ PNG (1ª pág.)';
+  byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
   byId('previewSource').textContent = custom ? 'Caligrafia da sua foto' : 'Fonte de exemplo. Envie uma foto e aplique as amostras para usar sua letra.';
   byId('fillMissingOption').hidden = !missing.size;
   byId('missing').textContent = missing.size
