@@ -226,6 +226,7 @@ function clearManuscriptReview() {
   byId('uncertainReview').textContent = '';
   byId('copyTranscription').disabled = true;
   byId('sampleGrid').replaceChildren();
+  byId('sampleSelection').textContent = '';
   byId('sampleSummary').textContent = '';
   byId('applySamples').disabled = true;
 }
@@ -269,7 +270,12 @@ function validLetter(value) {
 }
 
 function updateApplyButton() {
-  byId('applySamples').disabled = !byId('sampleGrid').querySelector('input:checked');
+  const grid = byId('sampleGrid');
+  const selected = grid.querySelectorAll('input:checked').length;
+  byId('applySamples').disabled = !selected;
+  byId('sampleSelection').textContent = grid.childElementCount
+    ? `${selected} de ${grid.childElementCount} amostras selecionadas.`
+    : '';
 }
 
 function showSampleCards() {
@@ -455,7 +461,7 @@ function readManuscript(image, current) {
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
   try {
-    reader ??= new Worker(new URL('handwriting-worker.js?v=3', document.baseURI), {type: 'module'});
+    reader ??= new Worker(new URL('handwriting-worker.js?v=4', document.baseURI), {type: 'module'});
     reader.onerror = failed;
     reader.onmessageerror = failed;
     reader.onmessage = ({data}) => {
