@@ -372,6 +372,10 @@ byId('applySamples').onclick = () => {
     const suggested = card.dataset.character;
     selected.set(character, manualSamples.get(suggested) ?? automaticSamples.get(suggested));
   }
+  if (reading) {
+    request++;
+    stopReading();
+  }
   activateGlyphs([...selected]);
   clearManuscriptReview();
 };
