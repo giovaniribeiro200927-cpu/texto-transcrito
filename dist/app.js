@@ -26,6 +26,10 @@ const corners = [];
 let sourceImage;
 let custom  = false;
 let request = 0;
+let reader;
+let reading = false;
+let manuscriptPage;
+let reviewSamples = new Map();
 
 // ─── Cores de tinta e papel ───────────────────────────────────────────────────
 const inkColors = {
@@ -205,18 +209,176 @@ function showPhoto() {
   }
 }
 
+// ─── Ler texto manuscrito ─────────────────────────────────────────────────────
+function clearManuscriptReview() {
+  manuscriptPage = undefined;
+  reviewSamples.clear();
+  byId('manuscriptReview').hidden = true;
+  byId('transcription').value = '';
+  byId('sampleGrid').replaceChildren();
+  byId('sampleSummary').textContent = '';
+  byId('applySamples').disabled = true;
+}
+
+function stopReading() {
+  if (reading) {
+    reader?.terminate();
+    reader = undefined;
+  }
+  reading = false;
+  byId('cancelReading').hidden = true;
+}
+
+function updateSourceMode() {
+  const manuscript = byId('sourceMode').value === 'manuscript';
+  byId('sourceMode').setAttribute('aria-describedby', manuscript ? 'manuscriptGuide' : 'sourceGuide');
+  byId('sourceGuide').hidden = manuscript;
+  byId('manuscriptGuide').hidden = !manuscript;
+  byId('template').hidden = manuscript;
+}
+
+byId('sourceMode').onchange = () => {
+  request++;
+  stopReading();
+  clearManuscriptReview();
+  byId('alignment').hidden = true;
+  updateSourceMode();
+  setStatus('Envie uma foto para criar amostras da sua letra.');
+};
+
+byId('cancelReading').onclick = () => {
+  request++;
+  stopReading();
+  setStatus('Leitura cancelada. Você pode enviar outra foto.');
+};
+
+function updateApplyButton() {
+  byId('applySamples').disabled = !byId('sampleGrid').querySelector('input:checked');
+}
+
+function showSampleReview() {
+  const text = byId('transcription').value.split('\n');
+  const grid = byId('sampleGrid');
+  grid.replaceChildren();
+  updateApplyButton();
+  if (text.length !== manuscriptPage.lines.length) {
+    byId('sampleSummary').textContent = `Mantenha as ${manuscriptPage.lines.length} linhas detectadas na foto.`;
+    return;
+  }
+
+  const ink = inkColors[byId('inkColor').value] ?? inkColors.navy;
+  reviewSamples = handwriting.samples(manuscriptPage, text, characters, ink);
+  const unseparated = [...new Set(text.join('').normalize('NFC'))].filter(ch => characters.includes(ch) && !reviewSamples.has(ch));
+  const message = reviewSamples.size
+    ? `${reviewSamples.size} letras e sinais isolados. Desmarque os recortes incorretos antes de usar.`
+    : 'Nenhum caractere isolado. Tente uma foto com letras mais separadas ou use a folha modelo.';
+  byId('sampleSummary').textContent = unseparated.length
+    ? `${message} Sem recorte: ${unseparated.join(' ')}.`
+    : message;
+
+  for (const [character, glyph] of reviewSamples) {
+    const label = document.createElement('label');
+    const img = document.createElement('img');
+    img.src = glyph.toDataURL();
+    img.alt = '';
+    const text = document.createElement('span');
+    text.textContent = character;
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.value = character;
+    check.checked = true;
+    label.append(img, text, check);
+    grid.append(label);
+  }
+  updateApplyButton();
+}
+
+byId('transcription').oninput = () => {
+  byId('sampleGrid').replaceChildren();
+  byId('sampleSummary').textContent = 'Atualize os recortes para conferir o texto editado.';
+  updateApplyButton();
+};
+byId('updateSamples').onclick = showSampleReview;
+byId('sampleGrid').onchange = updateApplyButton;
+byId('applySamples').onclick = () => {
+  const checked = [...byId('sampleGrid').querySelectorAll('input:checked')];
+  if (!checked.length) return;
+  activateGlyphs(checked.map(input => [input.value, reviewSamples.get(input.value)]));
+  clearManuscriptReview();
+};
+
+function readManuscript(image, current) {
+  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+  const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
+  source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
+  const page = handwriting.prepare(source);
+  if (!page.lines.length) {
+    setStatus('Nenhuma linha de escrita encontrada. Tente uma foto mais nítida, com as linhas na horizontal.', 'error');
+    return;
+  }
+  if (page.lines.length > 40) {
+    setStatus('Foram encontradas mais de 40 linhas. Recorte a foto e envie uma parte da página.', 'error');
+    return;
+  }
+
+  const lines = page.lines.map(line => handwriting.modelInput(page, line));
+  const failed = () => {
+    if (current !== request) return;
+    stopReading();
+    setStatus('Não consegui iniciar ou concluir a leitura. Confira a conexão para baixar o modelo ou use a folha modelo.', 'error');
+  };
+
+  reading = true;
+  byId('cancelReading').hidden = false;
+  setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
+  try {
+    reader ??= new Worker(new URL('handwriting-worker.js', document.baseURI), {type: 'module'});
+    reader.onerror = failed;
+    reader.onmessageerror = failed;
+    reader.onmessage = ({data}) => {
+      if (current !== request) return;
+      if (data.failed) {
+        failed();
+      } else if (data.progress) {
+        setStatus(`Lendo a linha ${data.progress} de ${data.total}…`);
+      } else if (data.transcription) {
+        reading = false;
+        stopReading();
+        manuscriptPage = page;
+        byId('transcription').value = data.transcription.join('\n');
+        byId('manuscriptReview').hidden = false;
+        showSampleReview();
+        setStatus('Leitura concluída. Confira as letras antes de usar.', 'success');
+      }
+    };
+    reader.postMessage({lines}, lines.map(line => line.data.buffer));
+  } catch {
+    failed();
+  }
+}
+
+updateSourceMode();
+
 // ─── Carregar foto ────────────────────────────────────────────────────────────
 byId('file').onchange = async event => {
   const selected = event.target.files[0];
   if (!selected) return;
   event.target.value = '';
   const current = ++request;
+  stopReading();
+  clearManuscriptReview();
+  byId('alignment').hidden = true;
+  const manuscript = byId('sourceMode').value === 'manuscript';
   const image   = new Image();
   const url     = URL.createObjectURL(selected);
   try {
     image.src = url;
     await image.decode();
     if (current !== request) return;
+    if (manuscript) {
+      readManuscript(image, current);
+      return;
+    }
     sourceImage = image;
     const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
     photo.width  = Math.max(1, Math.round(image.naturalWidth  * scale));
@@ -226,7 +388,10 @@ byId('file').onchange = async event => {
     setStatus('📸 Foto carregada! Toque nos 4 cantos da grade na ordem indicada.', 'info');
     showPhoto();
   } catch {
-    if (current === request) setStatus('❌ Não consegui abrir a foto. Tente JPEG ou PNG.', 'error');
+    if (current === request) {
+      const message = manuscript ? 'Não consegui processar a foto. Tente um JPEG ou PNG menor.' : 'Não consegui abrir a foto. Tente JPEG ou PNG.';
+      setStatus(message, 'error');
+    }
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -261,35 +426,74 @@ function setStatus(text, type = 'info') {
   el.className   = `status-msg status-msg--${type}`;
 }
 
-// ─── Recortar glifo de uma célula ─────────────────────────────────────────────
-function cropGlyph(image, index) {
-  const width  = cellWidth  - 14;
-  const height = cellHeight - labelHeight - 8;
-  const tile   = canvas(width, height);
-  const ctx    = tile.getContext('2d');
-  const pixels = ctx.createImageData(width, height);
-  const left   = (index % columns) * cellWidth  + 7;
-  const top    = Math.floor(index / columns) * cellHeight + labelHeight;
-  const [tl, tr, br, bl] = corners;
+// ─── Retificar a perspectiva e recortar um glifo da grade ─────────────────────
+function gridProjection([tl, tr, br, bl]) {
+  const ax = tr.x - br.x, ay = tr.y - br.y;
+  const bx = bl.x - br.x, by = bl.y - br.y;
+  const cx = tl.x - tr.x + br.x - bl.x;
+  const cy = tl.y - tr.y + br.y - bl.y;
+  const determinant = ax * by - bx * ay;
+  const g = (cx * by - bx * cy) / determinant;
+  const h = (ax * cy - cx * ay) / determinant;
+  const ux = tr.x - tl.x + g * tr.x, vx = bl.x - tl.x + h * bl.x;
+  const uy = tr.y - tl.y + g * tr.y, vy = bl.y - tl.y + h * bl.y;
+  return (u, v) => {
+    const scale = 1 + g * u + h * v;
+    return [(ux * u + vx * v + tl.x) / scale, (uy * u + vy * v + tl.y) / scale];
+  };
+}
 
-  const inkRGB = inkColors[byId('inkColor').value] ?? inkColors.navy;
+function cropGlyph(image, index, project, inkRGB) {
+  const width = cellWidth - 14;
+  const height = cellHeight - labelHeight - 8;
+  const left = (index % columns) * cellWidth + 7;
+  const top = Math.floor(index / columns) * cellHeight + labelHeight;
+  const gridWidth = columns * cellWidth;
+  const gridHeight = rows * cellHeight;
+  const luminosity = new Uint8Array(width * height).fill(255);
+  const histogram = new Uint32Array(256);
+  let sampleCount = 0;
+
+  for (let y = 0; y < height; y++) {
+    const v = (top + y) / gridHeight;
+    for (let x = 0; x < width; x++) {
+      const gridX = left + x;
+      const gridY = top + y;
+      // Os círculos impressos do modelo ocupam 18 px ao redor dos cantos.
+      if (Math.hypot(Math.min(gridX, gridWidth - gridX), Math.min(gridY, gridHeight - gridY)) < 21) continue;
+      const [sourceX, sourceY] = project(gridX / gridWidth, v);
+      const px = Math.min(image.width - 1, Math.max(0, Math.round(sourceX)));
+      const py = Math.min(image.height - 1, Math.max(0, Math.round(sourceY)));
+      const off = (py * image.width + px) * 4;
+      const gray = image.data[off] * .299 + image.data[off + 1] * .587 + image.data[off + 2] * .114;
+      const light = Math.round(255 + (gray - 255) * (image.data[off + 3] / 255));
+      luminosity[y * width + x] = light;
+      histogram[light]++;
+      sampleCount++;
+    }
+  }
+
+  // A faixa mais clara da célula estima a cor do papel nessa parte da foto.
+  let background = 255;
+  let brightPixels = histogram[background];
+  while (background > 0 && brightPixels < sampleCount * .25) {
+    background--;
+    brightPixels += histogram[background];
+  }
+  const tile = canvas(width, height);
+  const ctx = tile.getContext('2d');
+  const pixels = ctx.createImageData(width, height);
   let minX = width, minY = height, maxX = -1, maxY = -1, ink = 0;
 
-  for (let py2 = 0; py2 < height; py2++) {
-    const v = (top + py2) / (rows * cellHeight);
-    for (let px2 = 0; px2 < width; px2++) {
-      const u  = (left + px2) / (columns * cellWidth);
-      const px = Math.min(image.width  - 1, Math.max(0, Math.round((tl.x*(1-u)+tr.x*u)*(1-v)+(bl.x*(1-u)+br.x*u)*v)));
-      const py = Math.min(image.height - 1, Math.max(0, Math.round((tl.y*(1-u)+tr.y*u)*(1-v)+(bl.y*(1-u)+br.y*u)*v)));
-      const off  = (py * image.width + px) * 4;
-      const gray = image.data[off]*.299 + image.data[off+1]*.587 + image.data[off+2]*.114;
-      if (gray > 148) continue;
-      const target = (py2 * width + px2) * 4;
-      const alpha  = Math.min(255, Math.round((154 - gray) * 3.2));
-      pixels.data.set([inkRGB[0], inkRGB[1], inkRGB[2], alpha], target);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const contrast = background - luminosity[y * width + x];
+      if (contrast < Math.max(28, background * .24)) continue;
+      const alpha = Math.min(255, Math.round(contrast * 3));
+      pixels.data.set([...inkRGB, alpha], (y * width + x) * 4);
       ink++;
-      minX = Math.min(minX, px2); minY = Math.min(minY, py2);
-      maxX = Math.max(maxX, px2); maxY = Math.max(maxY, py2);
+      minX = Math.min(minX, x); minY = Math.min(minY, y);
+      maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
     }
   }
   if (ink < 12) return null;
@@ -311,17 +515,21 @@ byId('extract').onclick = () => {
     return;
   }
 
+  const current = request;
+  const project = gridProjection(corners);
+  const ink = inkColors[byId('inkColor').value] ?? inkColors.navy;
   setStatus('⏳ Extraindo seus caracteres…', 'info');
 
   // Dá um frame para o navegador mostrar o status antes do processamento pesado
   requestAnimationFrame(() => {
+    if (current !== request || corners.length !== 4) return;
     const clean = canvas(photo.width, photo.height);
     const ctx   = clean.getContext('2d');
     ctx.drawImage(sourceImage, 0, 0, clean.width, clean.height);
     const image = ctx.getImageData(0, 0, clean.width, clean.height);
 
     const extracted = characters
-      .map((ch, i) => [ch, cropGlyph(image, i)])
+      .map((ch, i) => [ch, cropGlyph(image, i, project, ink)])
       .filter(([, g]) => g);
 
     if (!extracted.length) {
@@ -329,20 +537,22 @@ byId('extract').onclick = () => {
       return;
     }
 
-    glyphs.clear();
-    extracted.forEach(([ch, g]) => glyphs.set(ch, g));
-    custom = true;
-
-    byId('alignment').hidden = true;
-    setStatus(`✅ ${glyphs.size} caracteres extraídos! Sua letra está ativa.`, 'success');
-    setStepDone('step1', 'badge1');
-
-    // Mostra prévia dos glifos extraídos
-    showGlyphPreview();
-
-    render();
+    activateGlyphs(extracted);
   });
 };
+
+function activateGlyphs(extracted) {
+  glyphs.clear();
+  extracted.forEach(([ch, glyph]) => glyphs.set(ch, glyph));
+  custom = true;
+
+  byId('alignment').hidden = true;
+  const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
+  setStatus(`✅ ${count}! Sua letra está ativa.`, 'success');
+  setStepDone('step1', 'badge1');
+  showGlyphPreview();
+  render();
+}
 
 // ─── Prévia dos glifos ────────────────────────────────────────────────────────
 function showGlyphPreview() {

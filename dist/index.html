@@ -6,6 +6,7 @@
   <title>Traço — Estúdio de escrita</title>
   <meta name="description" content="Transforme seu alfabeto manuscrito em texto personalizado para imprimir.">
   <link rel="stylesheet" href="style.css">
+  <script src="handwriting.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
@@ -25,9 +26,9 @@
     <h1>Seu texto,<br><em>sua letra.</em></h1>
     <p class="hero-sub">Digitalize sua caligrafia e escreva qualquer texto com a sua própria letra — relatórios, cartas, anotações.</p>
     <div class="hero-steps">
-      <div class="hs"><span class="hs-num">1</span><span>Baixe e preencha a folha modelo</span></div>
+      <div class="hs"><span class="hs-num">1</span><span>Escolha a folha modelo ou um manuscrito</span></div>
       <div class="hs-arrow">→</div>
-      <div class="hs"><span class="hs-num">2</span><span>Envie uma foto e marque os cantos</span></div>
+      <div class="hs"><span class="hs-num">2</span><span>Envie a foto e confira as letras</span></div>
       <div class="hs-arrow">→</div>
       <div class="hs"><span class="hs-num">3</span><span>Digite seu texto e exporte</span></div>
     </div>
@@ -49,23 +50,34 @@
       <div class="step-header">
         <span class="step-num">1</span>
         <div>
-          <h2>Sua folha modelo</h2>
-          <p class="step-desc">Baixe, imprima, preencha com caneta escura e fotografe de frente.</p>
+          <h2>Sua caligrafia</h2>
+          <p class="step-desc">Envie uma foto para criar amostras da sua letra.</p>
         </div>
         <span class="step-badge step-badge--todo" id="badge1">Pendente</span>
       </div>
 
       <div class="step-body">
-        <ul class="guide">
+        <label class="source-label" for="sourceMode">Tipo de foto</label>
+        <select id="sourceMode" aria-describedby="sourceGuide">
+          <option value="template">Folha modelo</option>
+          <option value="manuscript">Texto manuscrito (IA)</option>
+        </select>
+        <ul class="guide" id="sourceGuide">
           <li><span class="guide-icon">⬇️</span> Baixe e imprima a folha modelo abaixo.</li>
           <li><span class="guide-icon">✏️</span> Escreva com caneta preta ou azul no espaço de cada caractere.</li>
           <li><span class="guide-icon">📸</span> Tire uma foto da folha inteira, em boa iluminação e de frente.</li>
           <li><span class="guide-icon">📌</span> Envie a foto e toque nos <strong>4 cantos</strong> da grade na ordem indicada.</li>
         </ul>
 
+        <p id="manuscriptGuide" class="step-desc" hidden>
+          Fotografe uma página de frente, com boa luz e letras separadas.
+          O modelo lê melhor em inglês. Na primeira leitura, o navegador baixa o modelo e processa a foto no aparelho.
+        </p>
+
         <div class="actions">
           <button id="template" type="button">⬇ Baixar folha modelo</button>
           <label class="button primary" for="file">📷 Enviar foto</label>
+          <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
           <input class="file" id="file" type="file" accept="image/*">
         </div>
 
@@ -94,6 +106,17 @@
             <button class="primary" id="extract" type="button" disabled>✔ Usar minha letra</button>
           </div>
         </div>
+
+        <section id="manuscriptReview" class="manuscript-review" hidden aria-labelledby="reviewTitle">
+          <h3 id="reviewTitle">Revise a leitura</h3>
+          <label for="transcription">Texto reconhecido</label>
+          <textarea id="transcription" rows="5" spellcheck="false" aria-describedby="transcriptionHint"></textarea>
+          <p id="transcriptionHint" class="step-desc">Corrija as letras mantendo uma linha de texto para cada linha da foto.</p>
+          <button id="updateSamples" type="button">Atualizar recortes</button>
+          <p id="sampleSummary" role="status" class="step-desc"></p>
+          <div id="sampleGrid" class="sample-grid"></div>
+          <button id="applySamples" class="primary" type="button" disabled>Usar letras selecionadas</button>
+        </section>
 
         <!-- Prévia dos glifos extraídos -->
         <div id="glyphPreview" hidden>
