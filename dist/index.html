@@ -8,9 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script src="handwriting.js?v=2" defer></script>
-  <script src="app.js?v=4" defer></script>
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
 
@@ -23,8 +23,8 @@
     </a>
     <nav aria-label="Navegação do estúdio">
       <a href="#step1">Caligrafia</a>
-      <a href="#step2">Editor</a>
-      <a href="#documento">Documento</a>
+      <a href="#step2" data-requires-handwriting hidden>Editor</a>
+      <a href="#documento" data-requires-handwriting hidden>Documento</a>
     </nav>
   </div>
 </header>
@@ -147,7 +147,7 @@
     </div>
 
     <!-- Passo 2 -->
-    <div class="step-card" id="step2">
+    <div class="step-card" id="step2" data-requires-handwriting hidden>
       <div class="step-header">
         <div>
           <h2>Editor de texto</h2>
@@ -207,7 +207,7 @@ Hoje registrei as etapas da prática, os resultados e o que aprendi durante a at
   </div><!-- /controls -->
 
   <!-- Coluna direita: prévia -->
-  <section class="preview" id="documento" aria-labelledby="preview-title">
+  <section class="preview" id="documento" aria-labelledby="preview-title" data-requires-handwriting hidden>
     <div class="preview-top">
       <div class="preview-title-group">
         <h2 id="preview-title">Prévia do documento</h2>
@@ -218,7 +218,7 @@ Hoje registrei as etapas da prática, os resultados e o que aprendi durante a at
         <button type="button" class="primary" id="print">Salvar PDF</button>
       </div>
     </div>
-    <p id="previewSource" class="step-desc"></p>
+    <p id="previewSource" class="step-desc">Caligrafia da sua foto</p>
     <p id="missing" role="status"></p>
     <div class="paper-bed">
       <div id="pages" aria-label="Páginas geradas"></div>
