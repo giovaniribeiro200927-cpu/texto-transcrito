@@ -30,6 +30,7 @@ let reader;
 let reading = false;
 let manuscriptPage;
 let manuscriptImage;
+let recognition = [];
 let automaticSamples = new Map();
 const manualSamples = new Map();
 const cropCorners = [];
@@ -217,6 +218,7 @@ function showPhoto() {
 function clearManuscriptReview() {
   manuscriptPage = undefined;
   manuscriptImage = undefined;
+  recognition = [];
   automaticSamples.clear();
   manualSamples.clear();
   cropCorners.length = 0;
@@ -305,7 +307,7 @@ function showSampleCards() {
     const old = previous.get(character);
     const keep = old?.dataset.manual === card.dataset.manual && old.querySelector('img').src === img.src;
     letter.value = keep ? old.querySelector('input[type="text"]').value : character;
-    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character);
+    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character) || glyph.suggested === true;
     card.append(img, letter, check);
     grid.append(card);
   }
@@ -314,15 +316,15 @@ function showSampleCards() {
 
 function showSampleReview() {
   const text = byId('transcription').value.split('\n');
-  if (text.length !== manuscriptPage.lines.length) {
+  if (text.length !== recognition.length) {
     automaticSamples.clear();
     showSampleCards();
-    byId('sampleSummary').textContent = `Mantenha as ${manuscriptPage.lines.length} linhas detectadas na foto.`;
+    byId('sampleSummary').textContent = `Mantenha as ${recognition.length} linhas detectadas na foto.`;
     return;
   }
 
   const ink = inkColors[byId('inkColor').value] ?? inkColors.navy;
-  automaticSamples = handwriting.samples(manuscriptPage, text, characters, ink);
+  automaticSamples = handwriting.samples(manuscriptPage, recognition, text, characters, ink);
   showSampleCards();
   const unseparated = [...new Set(text.join('').normalize('NFC'))]
     .filter(ch => characters.includes(ch) && !automaticSamples.has(ch) && !manualSamples.has(ch));
@@ -375,6 +377,11 @@ byId('applySamples').onclick = () => {
   if (reading) {
     request++;
     stopReading();
+  }
+  const draft = byId('draft');
+  if (recognition.length && draft.value === draft.defaultValue) {
+    draft.value = byId('transcription').value.slice(0, draft.maxLength);
+    updateCharCount();
   }
   activateGlyphs([...selected]);
   clearManuscriptReview();
@@ -446,16 +453,7 @@ function readManuscript(image, current) {
   manualPhoto.height = source.height;
   byId('manualSamples').hidden = false;
   updateManualCrop();
-  if (!page.lines.length) {
-    setStatus('Nenhuma linha detectada para leitura automática. Você pode recortar uma letra na foto ou enviar uma imagem mais nítida.', 'error');
-    return;
-  }
-  if (page.lines.length > 40) {
-    setStatus('Foram encontradas mais de 40 linhas. Recorte a foto e envie uma parte da página.', 'error');
-    return;
-  }
-
-  const lines = page.lines.map(line => handwriting.modelInput(page, line));
+  const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
   const failed = () => {
     if (current !== request) return;
     stopReading();
@@ -466,27 +464,43 @@ function readManuscript(image, current) {
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
   try {
-    reader ??= new Worker(new URL('handwriting-worker.js', document.baseURI), {type: 'module'});
+    reader ??= new Worker(new URL('handwriting-worker.js?v=2', document.baseURI), {type: 'module'});
     reader.onerror = failed;
     reader.onmessageerror = failed;
     reader.onmessage = ({data}) => {
       if (current !== request) return;
       if (data.failed) {
         failed();
-      } else if (data.progress) {
-        setStatus(`Lendo a linha ${data.progress} de ${data.total}…`);
-      } else if (data.transcription) {
+      } else if (data.detecting) {
+        setStatus('Localizando as linhas na foto…');
+      } else if (data.tooMany) {
         reading = false;
         stopReading();
+        setStatus('A foto tem regiões de texto demais. Envie uma parte da página com a escrita principal.', 'error');
+      } else if (data.progress) {
+        setStatus(`Identificando letras na linha ${data.progress} de ${data.total}…`);
+      } else if (data.recognition) {
+        reading = false;
+        stopReading();
+        recognition = data.recognition;
+        if (!recognition.length) {
+          setStatus('Nenhuma linha legível encontrada. Envie uma foto mais nítida ou recorte uma letra na foto.', 'error');
+          return;
+        }
         byId('automaticReview').hidden = false;
-        byId('transcription').value = data.transcription.join('\n');
+        byId('transcription').value = recognition.map(parts => parts
+          .map(part => part.tokens.map(token => token.letter).join(''))
+          .join(' ')).join('\n');
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
         showSampleReview();
-        setStatus('Leitura concluída. Confira as letras antes de usar.', 'success');
+        const message = automaticSamples.size
+          ? 'Imagem analisada. Confira os recortes das letras antes de aplicar.'
+          : 'Texto reconhecido. Use o recorte manual se quiser adicionar letras desta foto.';
+        setStatus(message, automaticSamples.size ? 'success' : 'info');
       }
     };
-    reader.postMessage({lines}, lines.map(line => line.data.buffer));
+    reader.postMessage({photo: {width: photo.width, height: photo.height, data: photo.data}}, [photo.data.buffer]);
   } catch {
     failed();
   }

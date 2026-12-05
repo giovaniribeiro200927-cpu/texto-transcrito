@@ -1,4 +1,4 @@
-// Detecta linhas e separa letras com espaços visíveis na foto original.
+// Limpa o papel e recorta letras nas posições detectadas pelo reconhecedor.
 const handwriting = (() => {
   function ranges(counts, minimum, maxGap = 0) {
     const result = [];
@@ -101,50 +101,9 @@ const handwriting = (() => {
       const left = columns.findIndex(Boolean);
       const right = columns.findLastIndex(Boolean) + 1;
       if (right - left < lineHeight * 1.2) continue;
-      lines.push({
-        start: band.start,
-        end: band.end,
-        left,
-        right,
-        groups: ranges(columns, 1),
-      });
+      lines.push(band);
     }
     return {mask, width, height, lines};
-  }
-
-  function modelInput(page, line) {
-    const padding = 6;
-    const width = line.right - line.left + 2 * padding;
-    const height = line.end - line.start + 2 * padding;
-    const data = new Uint8Array(width * height * 3).fill(255);
-    for (let y = line.start; y < line.end; y++) {
-      for (let x = line.left; x < line.right; x++) {
-        const index = ((y - line.start + padding) * width + x - line.left + padding) * 3;
-        const light = 255 - page.mask[y * page.width + x];
-        data.fill(light, index, index + 3);
-      }
-    }
-    return {width, height, data};
-  }
-
-  function matchWords(line, text) {
-    const words = text.normalize('NFC').trim().split(/\s+/u).filter(Boolean);
-    if (!words.length || line.groups.length < words.length) return [];
-    if (words.length === 1) return [{letters: Array.from(words[0]), groups: line.groups}];
-
-    const gaps = line.groups.slice(1).map((group, i) => ({
-      index: i + 1,
-      width: group.start - line.groups[i].end,
-    })).sort((a, b) => b.width - a.width);
-    const wordGaps = gaps.slice(0, words.length - 1);
-    const lastGap = wordGaps.at(-1).width;
-    const otherGap = gaps[words.length - 1]?.width ?? 0;
-    if (lastGap < Math.max(2, (line.end - line.start) * .11) || lastGap < otherGap * 1.25) return [];
-    const boundaries = [0, ...wordGaps.map(gap => gap.index).sort((a, b) => a - b), line.groups.length];
-    return words.map((word, i) => ({
-      letters: Array.from(word),
-      groups: line.groups.slice(boundaries[i], boundaries[i + 1]),
-    }));
   }
 
   function inkBounds(page, left, right, start, end) {
@@ -194,38 +153,98 @@ const handwriting = (() => {
     return makeSample(page, crop, inkRGB, 55 / size, baseline);
   }
 
-  function samples(page, transcription, allowed, inkRGB) {
-    const result = new Map();
-    page.lines.forEach((line, index) => {
-      const lineHeight = line.end - line.start;
-      const crops = [];
-      for (const {letters, groups} of matchWords(line, transcription[index] ?? '')) {
-        if (letters.length !== groups.length) continue;
-        const lettersWithBounds = letters.map((letter, i) => {
-          const {start, end} = groups[i];
-          return {letter, ...inkBounds(page, start, end, line.start, line.end)};
-        });
-        const ambiguous = lettersWithBounds.some(({letter, start, end, top, bottom, points}) => {
-          const width = (end - start) / lineHeight;
-          const maxWidth = /[mMwW@%–—]/u.test(letter) ? 1.45 : 1.05;
-          return points < 3 || width > maxWidth ||
-            (/[\p{L}\p{N}]/u.test(letter) && (bottom - top < lineHeight * .29 || points < 6));
-        });
-        if (!ambiguous) crops.push(...lettersWithBounds.filter(({letter}) => allowed.includes(letter)));
+  function locateSamples(page, part) {
+    const tokens = part.tokens.filter(token => token.letter.trim());
+    const projection = new Uint32Array(part.right - part.left);
+    for (let y = part.top; y < part.bottom; y++) {
+      for (let x = part.left; x < part.right; x++) {
+        if (page.mask[y * page.width + x]) projection[x - part.left]++;
       }
+    }
+    const boundaries = [part.left];
+    for (let i = 1; i < tokens.length; i++) {
+      const previous = tokens[i - 1].x;
+      const next = tokens[i].x;
+      const center = (previous + next) / 2;
+      const radius = (next - previous) * .34;
+      let best = Math.max(boundaries.at(-1) + 1, Math.round(center));
+      let cost = Infinity;
+      for (let x = Math.max(boundaries.at(-1) + 1, Math.ceil(center - radius)); x <= center + radius; x++) {
+        const ink = projection[x - part.left] ?? Infinity;
+        const weighted = ink + (Math.abs(x - center) / Math.max(1, radius)) * 1.5;
+        if (weighted < cost) {
+          best = x;
+          cost = weighted;
+        }
+      }
+      boundaries.push(Math.min(part.right, best));
+    }
+    boundaries.push(part.right);
+    return tokens.map((token, i) => {
+      const left = boundaries[i], right = boundaries[i + 1];
+      const cut = Math.max(
+        i ? projection[left - part.left] ?? 0 : 0,
+        i + 1 < tokens.length ? projection[right - part.left] ?? 0 : 0,
+      );
+      return {...token, cut, ...inkBounds(page, left, right, part.top, part.bottom)};
+    });
+  }
 
-      // Letras sem descendentes indicam a posição da linha de base na foto.
+  function alignEdits(located, letters) {
+    if (letters.length === located.length) {
+      return located.map((crop, i) => ({...crop, letter: letters[i], corrected: letters[i] !== crop.letter}));
+    }
+    // Depois de inserir ou apagar caracteres, preserve somente associações de letras iguais.
+    const matches = Array.from({length: located.length + 1}, () => new Uint16Array(letters.length + 1));
+    for (let i = located.length - 1; i >= 0; i--) {
+      for (let j = letters.length - 1; j >= 0; j--) {
+        matches[i][j] = located[i].letter === letters[j]
+          ? 1 + matches[i + 1][j + 1] : Math.max(matches[i + 1][j], matches[i][j + 1]);
+      }
+    }
+    const crops = [];
+    let i = 0, j = 0;
+    while (i < located.length && j < letters.length) {
+      if (located[i].letter === letters[j]) {
+        crops.push(located[i++]);
+        j++;
+      } else if (matches[i + 1][j] >= matches[i][j + 1]) i++;
+      else j++;
+    }
+    return crops;
+  }
+
+  function samples(page, recognition, transcription, allowed, inkRGB) {
+    const result = new Map();
+    const quality = new Map();
+    recognition.forEach((parts, index) => {
+      const letters = Array.from((transcription[index] ?? '').normalize('NFC')).filter(letter => letter.trim());
+      const located = parts.flatMap(part => locateSamples(page, part));
+      if (!located.length) return;
+      const lineHeight = Math.max(...parts.map(part => part.bottom - part.top));
+      const crops = alignEdits(located, letters);
       const bases = crops
-        .filter(({letter}) => /^[A-Za-z0-9]$/u.test(letter.normalize('NFD')[0]) && !/[gjpqy]/u.test(letter))
+        .filter(({letter, score, points}) => score >= .55 && points >= 4 &&
+          /^[A-Za-z0-9]$/u.test(letter.normalize('NFD')[0]) && !/[gjpqy]/u.test(letter))
         .map(({bottom}) => bottom).sort((a, b) => a - b);
-      const baseline = bases[Math.floor(bases.length / 2)] ?? line.end;
+      const baseline = bases[Math.floor(bases.length / 2)] ?? Math.max(...parts.map(part => part.bottom));
       const scale = 55 / lineHeight;
       for (const crop of crops) {
-        if (!result.has(crop.letter)) result.set(crop.letter, makeSample(page, crop, inkRGB, scale, baseline));
+        if (!allowed.includes(crop.letter) || (!crop.corrected && crop.score < .47) || crop.points < 3) continue;
+        const width = crop.end - crop.start;
+        const height = crop.bottom - crop.top;
+        const alphanumeric = /[\p{L}\p{N}]/u.test(crop.letter);
+        if (width > lineHeight * 1.3 || (alphanumeric && (height < lineHeight * .23 || crop.points < 5))) continue;
+        const confidence = (crop.corrected ? .75 : crop.score) - crop.cut / lineHeight * .8;
+        if (confidence <= (quality.get(crop.letter) ?? -Infinity)) continue;
+        const glyph = makeSample(page, crop, inkRGB, scale, baseline);
+        glyph.suggested = !crop.corrected && crop.score >= .86 && crop.cut <= 1;
+        quality.set(crop.letter, confidence);
+        result.set(crop.letter, glyph);
       }
     });
     return new Map(allowed.filter(letter => result.has(letter)).map(letter => [letter, result.get(letter)]));
   }
 
-  return {prepare, modelInput, samples, manualSample};
+  return {prepare, samples, manualSample};
 })();

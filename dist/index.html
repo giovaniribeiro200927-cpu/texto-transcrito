@@ -6,8 +6,8 @@
   <title>Traço — Estúdio de escrita</title>
   <meta name="description" content="Transforme seu alfabeto manuscrito em texto personalizado para imprimir.">
   <link rel="stylesheet" href="style.css">
-  <script src="handwriting.js" defer></script>
-  <script src="app.js" defer></script>
+  <script src="handwriting.js?v=2" defer></script>
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
 
@@ -70,8 +70,8 @@
         </ul>
 
         <p id="manuscriptGuide" class="step-desc">
-          Fotografe uma página de frente, com boa luz e letras separadas.
-          O modelo lê melhor em inglês. Na primeira leitura, o navegador baixa o modelo e processa a foto no aparelho.
+          Fotografe a página de frente e com boa luz. Letras separadas ajudam a montar a caligrafia.
+          A IA localiza as linhas e identifica as letras da foto. Na primeira leitura, o navegador baixa o modelo. A imagem fica no aparelho.
         </p>
 
         <div class="actions">
@@ -133,8 +133,8 @@
           <h3 id="reviewTitle">Confirme as amostras</h3>
           <div id="automaticReview" hidden>
             <label for="transcription">Texto reconhecido</label>
-            <textarea id="transcription" rows="5" spellcheck="false" aria-describedby="transcriptionHint"></textarea>
-            <p id="transcriptionHint" class="step-desc">Corrija as letras mantendo uma linha de texto para cada linha da foto.</p>
+            <textarea id="transcription" rows="5" maxlength="12000" spellcheck="false" aria-describedby="transcriptionHint"></textarea>
+            <p id="transcriptionHint" class="step-desc">O símbolo □ indica uma letra incerta. Ao corrigir, conserve as linhas e a posição de cada letra para reaproveitar seu recorte.</p>
             <div class="actions">
               <button id="updateSamples" type="button">Atualizar recortes</button>
               <button id="copyTranscription" type="button">Copiar leitura para o documento</button>
