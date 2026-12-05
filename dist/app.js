@@ -224,6 +224,7 @@ function clearManuscriptReview() {
   byId('automaticReview').hidden = true;
   byId('manuscriptReview').hidden = true;
   byId('transcription').value = '';
+  byId('uncertainReview').textContent = '';
   byId('copyTranscription').disabled = true;
   byId('sampleGrid').replaceChildren();
   byId('sampleSummary').textContent = '';
@@ -455,7 +456,7 @@ function readManuscript(image, current) {
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
   try {
-    reader ??= new Worker(new URL('handwriting-worker.js?v=2', document.baseURI), {type: 'module'});
+    reader ??= new Worker(new URL('handwriting-worker.js?v=3', document.baseURI), {type: 'module'});
     reader.onerror = failed;
     reader.onmessageerror = failed;
     reader.onmessage = ({data}) => {
@@ -482,6 +483,11 @@ function readManuscript(image, current) {
         byId('transcription').value = recognition.map(parts => parts
           .map(part => part.tokens.map(token => token.letter).join(''))
           .join(' ')).join('\n');
+        const uncertain = recognition.flat().reduce((sum, part) =>
+          sum + part.tokens.filter(token => token.uncertain).length, 0);
+        byId('uncertainReview').textContent = uncertain
+          ? `${uncertain === 1 ? 'A IA teve dúvida em 1 caractere' : `A IA teve dúvida em ${uncertain} caracteres`}. Confira o texto reconhecido antes de usar.`
+          : '';
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
         showSampleReview();
@@ -791,8 +797,13 @@ function render() {
   const pageWidth  = 794;
   const pageHeight = 1123;
   const limit      = pageWidth - margin;
-  const fallbackFont = `italic ${size}px "Comic Sans MS", cursive`;
-  const fillMissing = byId('fillMissing').checked;
+  const exampleFont = `italic ${size}px "Comic Sans MS", cursive`;
+  const sampleScale = size * .9 / (cellHeight - labelHeight - 8);
+  const ascents = [...glyphs]
+    .filter(([character, glyph]) => /^[aceimnorsuvwxz]$/u.test(character) && glyph.baseline > 0)
+    .map(([, glyph]) => glyph.baseline * sampleScale)
+    .sort((a, b) => a - b);
+  const typicalAscent = ascents.length >= 3 ? ascents[Math.floor(ascents.length / 2)] : size * .38;
 
   let ctx, x, y;
 
@@ -827,7 +838,14 @@ function render() {
       }
     }
 
-    ctx.font      = fallbackFont;
+    if (custom) {
+      ctx.font = `italic ${size}px Georgia, serif`;
+      const xHeight = ctx.measureText('x').actualBoundingBoxAscent || size * .5;
+      const fittedSize = Math.max(size * .58, Math.min(size * 1.1, size * typicalAscent / xHeight));
+      ctx.font = `italic ${fittedSize}px Georgia, serif`;
+    } else {
+      ctx.font = exampleFont;
+    }
     ctx.fillStyle = inkCSS;
     y = margin + size;
     x = margin;
@@ -844,10 +862,9 @@ function render() {
     if (!glyph) {
       return { width: Math.max(size * .25, ctx.measureText(character).width) + size * .045 };
     }
-    const scale = size * .9 / (cellHeight - labelHeight - 8);
-    const height = glyph.image.height * scale;
-    const width = glyph.image.width * scale;
-    return {glyph: glyph.image, baseline: glyph.baseline * scale, height, drawWidth: width, width: width + size * .07};
+    const height = glyph.image.height * sampleScale;
+    const width = glyph.image.width * sampleScale;
+    return {glyph: glyph.image, baseline: glyph.baseline * sampleScale, height, drawWidth: width, width: width + size * .07};
   }
 
   newPage();
@@ -864,14 +881,7 @@ function render() {
         ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
       } else if (letter.character.trim()) {
         if (custom) missing.add(letter.character);
-        if (!custom || fillMissing) {
-          ctx.fillStyle = inkCSS;
-          ctx.fillText(letter.character, x, y);
-        } else {
-          ctx.strokeStyle = '#8b8296';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 1, y - size * .56, Math.max(2, letter.width - 3), size * .56);
-        }
+        ctx.fillText(letter.character, x, y);
       }
       x += letter.width;
     }
@@ -881,9 +891,8 @@ function render() {
   byId('pageCount').textContent = count === 1 ? '1 página A4' : `${count} páginas A4`;
   byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
   byId('previewSource').textContent = custom ? 'Caligrafia da sua foto' : 'Fonte de exemplo. Envie uma foto e aplique as amostras para usar sua letra.';
-  byId('fillMissingOption').hidden = !missing.size;
   byId('missing').textContent = missing.size
-    ? `Sem amostra em sua caligrafia (${fillMissing ? 'fonte de exemplo' : 'marcados com caixas'}): ${[...missing].join(' ')}.`
+    ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
     : '';
 }
 
@@ -898,7 +907,6 @@ byId('size').onchange      = scheduleRender;
 byId('paper').onchange     = scheduleRender;
 byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
-byId('fillMissing').onchange = scheduleRender;
 
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick   = () => download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');

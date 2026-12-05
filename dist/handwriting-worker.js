@@ -128,7 +128,14 @@ function decode(output, alphabet, box, width, drawnWidth) {
   while (tokens.at(-1)?.letter === ' ') tokens.pop();
   const letters = tokens.filter(token => token.letter.trim());
   if (!letters.length || letters.reduce((sum, token) => sum + token.score, 0) / letters.length < .47) return [];
-  return tokens.map(token => ({...token, letter: token.score < .30 && token.letter.trim() ? '□' : token.letter}));
+  return tokens.map(token => {
+    const unreadable = token.letter === '□' || token.letter === '�';
+    return {
+      ...token,
+      letter: unreadable ? '?' : token.letter,
+      uncertain: unreadable || Boolean(token.letter.trim() && token.score < .30),
+    };
+  });
 }
 
 self.onmessage = async ({data: {photo}}) => {
