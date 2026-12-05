@@ -29,7 +29,11 @@ let request = 0;
 let reader;
 let reading = false;
 let manuscriptPage;
-let reviewSamples = new Map();
+let manuscriptImage;
+let automaticSamples = new Map();
+const manualSamples = new Map();
+const cropCorners = [];
+const manualPhoto = byId('manualPhoto');
 
 // ─── Cores de tinta e papel ───────────────────────────────────────────────────
 const inkColors = {
@@ -212,7 +216,19 @@ function showPhoto() {
 // ─── Ler texto manuscrito ─────────────────────────────────────────────────────
 function clearManuscriptReview() {
   manuscriptPage = undefined;
-  reviewSamples.clear();
+  manuscriptImage = undefined;
+  automaticSamples.clear();
+  manualSamples.clear();
+  cropCorners.length = 0;
+  byId('manualSamples').hidden = true;
+  byId('manualSamples').open = false;
+  byId('manualLetter').value = '';
+  byId('cropZoom').value = '100';
+  manualPhoto.style.width = '';
+  byId('manualStatus').textContent = '';
+  byId('addCrop').disabled = true;
+  manualPhoto.width = manualPhoto.height = 1;
+  byId('automaticReview').hidden = true;
   byId('manuscriptReview').hidden = true;
   byId('transcription').value = '';
   byId('copyTranscription').disabled = true;
@@ -254,52 +270,75 @@ byId('cancelReading').onclick = () => {
   setStatus('Leitura cancelada. Você pode enviar outra foto.');
 };
 
+function validLetter(value) {
+  const character = value.trim().normalize('NFC');
+  return characters.includes(character) ? character : '';
+}
+
 function updateApplyButton() {
   byId('applySamples').disabled = !byId('sampleGrid').querySelector('input:checked');
 }
 
+function showSampleCards() {
+  const grid = byId('sampleGrid');
+  const previous = new Map([...grid.children].map(card => [card.dataset.character, card]));
+  grid.replaceChildren();
+  const samples = new Map([...automaticSamples, ...manualSamples]);
+  for (const [character, glyph] of samples) {
+    const card = document.createElement('div');
+    card.className = 'sample-card';
+    card.dataset.character = character;
+    card.dataset.manual = String(manualSamples.has(character));
+    const img = document.createElement('img');
+    img.src = glyph.image.toDataURL();
+    img.alt = 'Recorte da foto';
+    const letter = document.createElement('input');
+    letter.type = 'text';
+    letter.className = 'sample-letter';
+    letter.maxLength = 3;
+    letter.autocomplete = 'off';
+    letter.spellcheck = false;
+    letter.setAttribute('aria-label', `Corrigir rótulo do recorte sugerido para ${character}`);
+    const check = document.createElement('input');
+    check.type = 'checkbox';
+    check.setAttribute('aria-label', `Usar recorte sugerido para ${character}`);
+    const old = previous.get(character);
+    const keep = old?.dataset.manual === card.dataset.manual && old.querySelector('img').src === img.src;
+    letter.value = keep ? old.querySelector('input[type="text"]').value : character;
+    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character);
+    card.append(img, letter, check);
+    grid.append(card);
+  }
+  updateApplyButton();
+}
+
 function showSampleReview() {
   const text = byId('transcription').value.split('\n');
-  const grid = byId('sampleGrid');
-  grid.replaceChildren();
-  updateApplyButton();
   if (text.length !== manuscriptPage.lines.length) {
+    automaticSamples.clear();
+    showSampleCards();
     byId('sampleSummary').textContent = `Mantenha as ${manuscriptPage.lines.length} linhas detectadas na foto.`;
     return;
   }
 
   const ink = inkColors[byId('inkColor').value] ?? inkColors.navy;
-  reviewSamples = handwriting.samples(manuscriptPage, text, characters, ink);
-  const unseparated = [...new Set(text.join('').normalize('NFC'))].filter(ch => characters.includes(ch) && !reviewSamples.has(ch));
-  const message = reviewSamples.size
-    ? `${reviewSamples.size} letras e sinais isolados. Desmarque os recortes incorretos antes de usar.`
-    : 'Nenhum caractere isolado. Tente uma foto com letras mais separadas ou use a folha modelo.';
+  automaticSamples = handwriting.samples(manuscriptPage, text, characters, ink);
+  showSampleCards();
+  const unseparated = [...new Set(text.join('').normalize('NFC'))]
+    .filter(ch => characters.includes(ch) && !automaticSamples.has(ch) && !manualSamples.has(ch));
+  const message = automaticSamples.size
+    ? 'Compare cada recorte com o rótulo. Corrija a letra se necessário e marque apenas os recortes corretos.'
+    : 'A leitura gerou texto sem recortes seguros. Você pode recortar uma letra na foto ou usar a folha modelo.';
   byId('sampleSummary').textContent = unseparated.length
     ? `${message} Sem recorte: ${unseparated.join(' ')}.`
     : message;
-
-  for (const [character, glyph] of reviewSamples) {
-    const label = document.createElement('label');
-    const img = document.createElement('img');
-    img.src = glyph.image.toDataURL();
-    img.alt = '';
-    const text = document.createElement('span');
-    text.textContent = character;
-    const check = document.createElement('input');
-    check.type = 'checkbox';
-    check.value = character;
-    check.checked = true;
-    label.append(img, text, check);
-    grid.append(label);
-  }
-  updateApplyButton();
 }
 
 byId('transcription').oninput = () => {
   byId('copyTranscription').disabled = !byId('transcription').value.trim();
-  byId('sampleGrid').replaceChildren();
+  automaticSamples.clear();
+  showSampleCards();
   byId('sampleSummary').textContent = 'Atualize os recortes para conferir o texto editado.';
-  updateApplyButton();
 };
 byId('updateSamples').onclick = showSampleReview;
 byId('copyTranscription').onclick = () => {
@@ -318,8 +357,78 @@ byId('sampleGrid').onchange = updateApplyButton;
 byId('applySamples').onclick = () => {
   const checked = [...byId('sampleGrid').querySelectorAll('input:checked')];
   if (!checked.length) return;
-  activateGlyphs(checked.map(input => [input.value, reviewSamples.get(input.value)]));
+  const selected = new Map();
+  for (const input of checked) {
+    const card = input.closest('.sample-card');
+    const label = card.querySelector('input[type="text"]');
+    const character = validLetter(label.value);
+    if (!character || selected.has(character)) {
+      byId('sampleSummary').textContent = character
+        ? `Você marcou dois recortes para ${character}. Deixe só um deles selecionado.`
+        : 'Digite um único caractere válido para cada recorte marcado.';
+      label.focus();
+      return;
+    }
+    const suggested = card.dataset.character;
+    selected.set(character, manualSamples.get(suggested) ?? automaticSamples.get(suggested));
+  }
+  activateGlyphs([...selected]);
   clearManuscriptReview();
+};
+
+function updateManualCrop() {
+  const ctx = manualPhoto.getContext('2d');
+  ctx.drawImage(manuscriptImage, 0, 0, manualPhoto.width, manualPhoto.height);
+  const [first, second] = cropCorners;
+  ctx.strokeStyle = '#5830a3';
+  ctx.fillStyle = '#5830a3';
+  ctx.lineWidth = Math.max(2, manualPhoto.width * .004);
+  if (second) ctx.strokeRect(first.x, first.y, second.x - first.x, second.y - first.y);
+  else if (first) ctx.fillRect(first.x - 4, first.y - 4, 8, 8);
+  const hasArea = second && Math.abs(second.x - first.x) >= 2 && Math.abs(second.y - first.y) >= 2;
+  byId('addCrop').disabled = !hasArea || !validLetter(byId('manualLetter').value);
+  byId('manualStatus').textContent = second && !hasArea
+    ? 'Marque dois cantos opostos com espaço para a letra.'
+    : first && !second ? 'Toque no canto oposto da letra.' : '';
+}
+
+manualPhoto.onclick = event => {
+  if (!manuscriptImage) return;
+  if (cropCorners.length === 2) cropCorners.length = 0;
+  const bounds = manualPhoto.getBoundingClientRect();
+  cropCorners.push({
+    x: Math.max(0, Math.min(manualPhoto.width, (event.clientX - bounds.left) * manualPhoto.width / bounds.width)),
+    y: Math.max(0, Math.min(manualPhoto.height, (event.clientY - bounds.top) * manualPhoto.height / bounds.height)),
+  });
+  updateManualCrop();
+};
+
+byId('cropZoom').onchange = event => {
+  manualPhoto.style.width = `${event.target.value}%`;
+};
+byId('manualLetter').oninput = updateManualCrop;
+byId('resetCrop').onclick = () => {
+  cropCorners.length = 0;
+  updateManualCrop();
+};
+
+byId('addCrop').onclick = () => {
+  const character = validLetter(byId('manualLetter').value);
+  if (!character || cropCorners.length !== 2) return;
+  const ink = inkColors[byId('inkColor').value] ?? inkColors.navy;
+  const glyph = handwriting.manualSample(manuscriptPage, cropCorners, ink);
+  if (!glyph) {
+    byId('manualStatus').textContent = 'O recorte ficou sem tinta. Marque os cantos ao redor da letra.';
+    return;
+  }
+  manualSamples.set(character, glyph);
+  byId('manualLetter').value = '';
+  cropCorners.length = 0;
+  updateManualCrop();
+  byId('manualStatus').textContent = `Recorte de ${character} adicionado.`;
+  byId('manuscriptReview').hidden = false;
+  showSampleCards();
+  byId('sampleSummary').textContent = 'Confira os recortes marcados antes de usar as letras.';
 };
 
 function readManuscript(image, current) {
@@ -327,8 +436,14 @@ function readManuscript(image, current) {
   const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
   source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
   const page = handwriting.prepare(source);
+  manuscriptPage = page;
+  manuscriptImage = source;
+  manualPhoto.width = source.width;
+  manualPhoto.height = source.height;
+  byId('manualSamples').hidden = false;
+  updateManualCrop();
   if (!page.lines.length) {
-    setStatus('Nenhuma linha de escrita encontrada. Tente uma foto mais nítida, com as linhas na horizontal.', 'error');
+    setStatus('Nenhuma linha detectada para leitura automática. Você pode recortar uma letra na foto ou enviar uma imagem mais nítida.', 'error');
     return;
   }
   if (page.lines.length > 40) {
@@ -359,7 +474,7 @@ function readManuscript(image, current) {
       } else if (data.transcription) {
         reading = false;
         stopReading();
-        manuscriptPage = page;
+        byId('automaticReview').hidden = false;
         byId('transcription').value = data.transcription.join('\n');
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
@@ -534,6 +649,39 @@ function cropGlyph(image, index, project, inkRGB) {
   return {image: glyph, baseline: (cellHeight - labelHeight) * .72 - minY};
 }
 
+// Uma folha pautada comum não tem as divisórias verticais da folha modelo.
+function hasTemplateGrid(image, project) {
+  const width = columns * cellWidth;
+  const height = rows * cellHeight;
+
+  function light(x, y) {
+    const [sx, sy] = project(x / width, y / height);
+    const px = Math.min(image.width - 1, Math.max(0, Math.round(sx)));
+    const py = Math.min(image.height - 1, Math.max(0, Math.round(sy)));
+    const offset = (py * image.width + px) * 4;
+    const luminance = image.data[offset] * .299 + image.data[offset + 1] * .587 + image.data[offset + 2] * .114;
+    return 255 + (luminance - 255) * image.data[offset + 3] / 255;
+  }
+
+  function hasLine(position, span, vertical) {
+    const at = vertical ? (cross, along) => light(cross, along) : (cross, along) => light(along, cross);
+    let matches = 0;
+    const samples = 32;
+    for (let i = 1; i <= samples; i++) {
+      const along = span * i / (samples + 1);
+      const paper = (at(position - 8, along) + at(position + 8, along)) / 2;
+      let stroke = 255;
+      for (let offset = -5; offset <= 5; offset++) stroke = Math.min(stroke, at(position + offset, along));
+      if (paper - stroke >= 20) matches++;
+    }
+    return matches >= samples * .65;
+  }
+
+  const vertical = Array.from({length: columns - 1}, (_, i) => hasLine((i + 1) * cellWidth, height, true));
+  const horizontal = Array.from({length: rows - 1}, (_, i) => hasLine((i + 1) * cellHeight, width, false));
+  return vertical.filter(Boolean).length >= 6 && horizontal.filter(Boolean).length >= 6;
+}
+
 // ─── Extrair letra ────────────────────────────────────────────────────────────
 byId('extract').onclick = () => {
   const turns = corners.map((a, i) => {
@@ -558,6 +706,11 @@ byId('extract').onclick = () => {
     const ctx   = clean.getContext('2d');
     ctx.drawImage(sourceImage, 0, 0, clean.width, clean.height);
     const image = ctx.getImageData(0, 0, clean.width, clean.height);
+
+    if (!hasTemplateGrid(image, project)) {
+      setStatus('Não encontrei a grade da folha modelo. Se a foto for de um caderno, toque em “Ler esta foto como texto manuscrito”.', 'error');
+      return;
+    }
 
     const extracted = characters
       .map((ch, i) => [ch, cropGlyph(image, i, project, ink)])

@@ -106,14 +106,39 @@
           </div>
         </div>
 
-        <section id="manuscriptReview" class="manuscript-review" hidden aria-labelledby="reviewTitle">
-          <h3 id="reviewTitle">Revise a leitura</h3>
-          <label for="transcription">Texto reconhecido</label>
-          <textarea id="transcription" rows="5" spellcheck="false" aria-describedby="transcriptionHint"></textarea>
-          <p id="transcriptionHint" class="step-desc">Corrija as letras mantendo uma linha de texto para cada linha da foto.</p>
+        <details id="manualSamples" class="manual-samples" hidden>
+          <summary>Recortar uma letra na foto</summary>
+          <p id="manualHint" class="step-desc">Toque em dois cantos opostos ao redor de uma única letra. Depois, digite o caractere desse recorte.</p>
+          <div class="actions crop-zoom">
+            <label for="cropZoom">Ampliação</label>
+            <select id="cropZoom">
+              <option value="100">Página inteira</option>
+              <option value="200">2×</option>
+              <option value="400">4×</option>
+            </select>
+          </div>
+          <div class="crop-viewport">
+            <canvas id="manualPhoto" aria-label="Foto do manuscrito" aria-describedby="manualHint"></canvas>
+          </div>
           <div class="actions">
-            <button id="updateSamples" type="button">Atualizar recortes</button>
-            <button id="copyTranscription" type="button">Copiar leitura para o documento</button>
+            <label for="manualLetter">Caractere do recorte</label>
+            <input id="manualLetter" class="sample-letter" type="text" maxlength="3" autocomplete="off" spellcheck="false">
+            <button id="resetCrop" type="button">Refazer recorte</button>
+            <button id="addCrop" type="button" disabled>Adicionar amostra</button>
+          </div>
+          <p id="manualStatus" role="status" class="step-desc"></p>
+        </details>
+
+        <section id="manuscriptReview" class="manuscript-review" hidden aria-labelledby="reviewTitle">
+          <h3 id="reviewTitle">Confirme as amostras</h3>
+          <div id="automaticReview" hidden>
+            <label for="transcription">Texto reconhecido</label>
+            <textarea id="transcription" rows="5" spellcheck="false" aria-describedby="transcriptionHint"></textarea>
+            <p id="transcriptionHint" class="step-desc">Corrija as letras mantendo uma linha de texto para cada linha da foto.</p>
+            <div class="actions">
+              <button id="updateSamples" type="button">Atualizar recortes</button>
+              <button id="copyTranscription" type="button">Copiar leitura para o documento</button>
+            </div>
           </div>
           <p id="sampleSummary" role="status" class="step-desc"></p>
           <div id="sampleGrid" class="sample-grid"></div>
