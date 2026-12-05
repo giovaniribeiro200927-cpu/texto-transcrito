@@ -106,12 +106,17 @@ const handwriting = (() => {
     return {mask, width, height, lines};
   }
 
-  function inkBounds(page, left, right, start, end) {
+  function inkAt(page, x, y, slope, middle) {
+    const row = Math.round(y + slope * (x - middle));
+    return row >= 0 && row < page.height ? page.mask[row * page.width + x] : 0;
+  }
+
+  function inkBounds(page, left, right, start, end, slope = 0, middle = 0) {
     let minX = right, maxX = left, top = end, bottom = start;
     let points = 0;
     for (let y = start; y < end; y++) {
       for (let x = left; x < right; x++) {
-        if (!page.mask[y * page.width + x]) continue;
+        if (!inkAt(page, x, y, slope, middle)) continue;
         minX = Math.min(minX, x);
         maxX = Math.max(maxX, x + 1);
         top = Math.min(top, y);
@@ -119,16 +124,16 @@ const handwriting = (() => {
         points++;
       }
     }
-    return {start: minX, end: maxX, top, bottom, points};
+    return {start: minX, end: maxX, top, bottom, points, slope, middle};
   }
 
-  function makeSample(page, {start, end, top, bottom}, inkRGB, scale, baseline) {
+  function makeSample(page, {start, end, top, bottom, slope, middle}, inkRGB, scale, baseline) {
     const original = canvas(end - start, bottom - top);
     const ctx = original.getContext('2d');
     const pixels = ctx.createImageData(original.width, original.height);
     for (let y = top; y < bottom; y++) {
       for (let x = start; x < end; x++) {
-        const alpha = page.mask[y * page.width + x];
+        const alpha = inkAt(page, x, y, slope, middle);
         if (alpha) pixels.data.set([...inkRGB, alpha], ((y - top) * original.width + x - start) * 4);
       }
     }
@@ -156,9 +161,11 @@ const handwriting = (() => {
   function locateSamples(page, part) {
     const tokens = part.tokens.filter(token => token.letter.trim());
     const projection = new Uint32Array(part.right - part.left);
+    const slope = part.slope ?? 0;
+    const middle = (part.left + part.right) / 2;
     for (let y = part.top; y < part.bottom; y++) {
       for (let x = part.left; x < part.right; x++) {
-        if (page.mask[y * page.width + x]) projection[x - part.left]++;
+        if (inkAt(page, x, y, slope, middle)) projection[x - part.left]++;
       }
     }
     const boundaries = [part.left];
@@ -186,7 +193,7 @@ const handwriting = (() => {
         i ? projection[left - part.left] ?? 0 : 0,
         i + 1 < tokens.length ? projection[right - part.left] ?? 0 : 0,
       );
-      return {...token, cut, ...inkBounds(page, left, right, part.top, part.bottom)};
+      return {...token, cut, ...inkBounds(page, left, right, part.top, part.bottom, slope, middle)};
     });
   }
 
@@ -235,10 +242,15 @@ const handwriting = (() => {
         const height = crop.bottom - crop.top;
         const alphanumeric = /[\p{L}\p{N}]/u.test(crop.letter);
         if (width > lineHeight * 1.3 || (alphanumeric && (height < lineHeight * .23 || crop.points < 5))) continue;
-        const confidence = (crop.corrected ? .75 : crop.score) - crop.cut / lineHeight * .8;
+        const crossing = crop.cut / lineHeight;
+        const suggested = !crop.corrected && (
+          (crop.score >= .86 && crossing <= Math.max(1 / lineHeight, .055)) ||
+          (crop.agreed && crop.score >= .77 && crossing <= .145)
+        );
+        const confidence = (crop.corrected ? .75 : crop.score) - crossing * .9 + (suggested ? .20 : 0);
         if (confidence <= (quality.get(crop.letter) ?? -Infinity)) continue;
         const glyph = makeSample(page, crop, inkRGB, scale, baseline);
-        glyph.suggested = !crop.corrected && crop.score >= .86 && crop.cut <= 1;
+        glyph.suggested = suggested;
         quality.set(crop.letter, confidence);
         result.set(crop.letter, glyph);
       }
