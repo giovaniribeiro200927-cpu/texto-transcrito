@@ -151,11 +151,12 @@ const handwriting = (() => {
     const result = new Map();
     page.lines.forEach((line, index) => {
       const lineHeight = line.end - line.start;
+      const crops = [];
       for (const {letters, groups} of matchWords(line, transcription[index] ?? '')) {
         if (letters.length !== groups.length ||
           letters.some((letter, i) => groups[i].end - groups[i].start > lineHeight * 1.4)) continue;
         letters.forEach((letter, i) => {
-          if (!allowed.includes(letter) || result.has(letter)) return;
+          if (!allowed.includes(letter)) return;
           const {start, end} = groups[i];
           let top = line.end;
           let bottom = line.start;
@@ -169,21 +170,31 @@ const handwriting = (() => {
             }
           }
           if (points < 3 || (/\p{L}|\p{N}/u.test(letter) && (bottom - top + 1 < lineHeight * .29 || points < 6))) return;
-          const original = canvas(end - start, bottom - top + 1);
-          const ctx = original.getContext('2d');
-          const pixels = ctx.createImageData(original.width, original.height);
-          for (let y = top; y <= bottom; y++) {
-            for (let x = start; x < end; x++) {
-              const alpha = page.mask[y * page.width + x];
-              if (alpha) pixels.data.set([...inkRGB, alpha], ((y - top) * original.width + x - start) * 4);
-            }
-          }
-          ctx.putImageData(pixels, 0, 0);
-          const scale = 55 / lineHeight;
-          const glyph = canvas(Math.max(1, Math.round(original.width * scale)), Math.max(1, Math.round(original.height * scale)));
-          glyph.getContext('2d').drawImage(original, 0, 0, glyph.width, glyph.height);
-          result.set(letter, glyph);
+          crops.push({letter, start, end, top, bottom});
         });
+      }
+
+      // Letras sem descendentes indicam a posição da linha de base na foto.
+      const bases = crops
+        .filter(({letter}) => /^[A-Za-z0-9]$/u.test(letter.normalize('NFD')[0]) && !/[gjpqy]/u.test(letter))
+        .map(({bottom}) => bottom + 1).sort((a, b) => a - b);
+      const baseline = bases[Math.floor(bases.length / 2)] ?? line.end;
+      const scale = 55 / lineHeight;
+      for (const {letter, start, end, top, bottom} of crops) {
+        if (result.has(letter)) continue;
+        const original = canvas(end - start, bottom - top + 1);
+        const ctx = original.getContext('2d');
+        const pixels = ctx.createImageData(original.width, original.height);
+        for (let y = top; y <= bottom; y++) {
+          for (let x = start; x < end; x++) {
+            const alpha = page.mask[y * page.width + x];
+            if (alpha) pixels.data.set([...inkRGB, alpha], ((y - top) * original.width + x - start) * 4);
+          }
+        }
+        ctx.putImageData(pixels, 0, 0);
+        const glyph = canvas(Math.max(1, Math.round(original.width * scale)), Math.max(1, Math.round(original.height * scale)));
+        glyph.getContext('2d').drawImage(original, 0, 0, glyph.width, glyph.height);
+        result.set(letter, {image: glyph, baseline: (baseline - top) * scale});
       }
     });
     return new Map(allowed.filter(letter => result.has(letter)).map(letter => [letter, result.get(letter)]));

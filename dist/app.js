@@ -215,6 +215,7 @@ function clearManuscriptReview() {
   reviewSamples.clear();
   byId('manuscriptReview').hidden = true;
   byId('transcription').value = '';
+  byId('copyTranscription').disabled = true;
   byId('sampleGrid').replaceChildren();
   byId('sampleSummary').textContent = '';
   byId('applySamples').disabled = true;
@@ -235,6 +236,7 @@ function updateSourceMode() {
   byId('sourceGuide').hidden = manuscript;
   byId('manuscriptGuide').hidden = !manuscript;
   byId('template').hidden = manuscript;
+  byId('uploadLabel').textContent = manuscript ? '📷 Enviar foto do caderno' : '📷 Enviar foto da folha modelo';
 }
 
 byId('sourceMode').onchange = () => {
@@ -279,7 +281,7 @@ function showSampleReview() {
   for (const [character, glyph] of reviewSamples) {
     const label = document.createElement('label');
     const img = document.createElement('img');
-    img.src = glyph.toDataURL();
+    img.src = glyph.image.toDataURL();
     img.alt = '';
     const text = document.createElement('span');
     text.textContent = character;
@@ -294,11 +296,24 @@ function showSampleReview() {
 }
 
 byId('transcription').oninput = () => {
+  byId('copyTranscription').disabled = !byId('transcription').value.trim();
   byId('sampleGrid').replaceChildren();
   byId('sampleSummary').textContent = 'Atualize os recortes para conferir o texto editado.';
   updateApplyButton();
 };
 byId('updateSamples').onclick = showSampleReview;
+byId('copyTranscription').onclick = () => {
+  const transcription = byId('transcription').value;
+  const draft = byId('draft');
+  if (!transcription.trim()) return;
+  // O texto de exemplo pode ser substituído. Um documento editado recebe a leitura ao final.
+  const previous = draft.value && draft.value !== draft.defaultValue ? draft.value + '\n\n' : '';
+  draft.value = (previous + transcription).slice(0, draft.maxLength);
+  updateCharCount();
+  render();
+  byId('copyTranscription').disabled = true;
+  byId('sampleSummary').textContent = 'Leitura copiada para o documento. Confira os recortes e selecione as letras para ativar sua caligrafia.';
+};
 byId('sampleGrid').onchange = updateApplyButton;
 byId('applySamples').onclick = () => {
   const checked = [...byId('sampleGrid').querySelectorAll('input:checked')];
@@ -346,6 +361,7 @@ function readManuscript(image, current) {
         stopReading();
         manuscriptPage = page;
         byId('transcription').value = data.transcription.join('\n');
+        byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
         showSampleReview();
         setStatus('Leitura concluída. Confira as letras antes de usar.', 'success');
@@ -356,6 +372,13 @@ function readManuscript(image, current) {
     failed();
   }
 }
+
+byId('readAsManuscript').onclick = () => {
+  if (!sourceImage) return;
+  byId('sourceMode').value = 'manuscript';
+  byId('sourceMode').dispatchEvent(new Event('change'));
+  readManuscript(sourceImage, request);
+};
 
 updateSourceMode();
 
@@ -385,7 +408,7 @@ byId('file').onchange = async event => {
     photo.height = Math.max(1, Math.round(image.naturalHeight * scale));
     corners.length = 0;
     byId('alignment').hidden = false;
-    setStatus('📸 Foto carregada! Toque nos 4 cantos da grade na ordem indicada.', 'info');
+    setStatus('📸 Foto carregada. Marque os quatro cantos da grade da folha modelo.', 'info');
     showPhoto();
   } catch {
     if (current === request) {
@@ -405,6 +428,14 @@ photo.onclick = event => {
     x: (event.clientX - bounds.left) / bounds.width  * photo.width,
     y: (event.clientY - bounds.top)  / bounds.height * photo.height,
   });
+  if (corners.length === 4) {
+    const cx = corners.reduce((sum, point) => sum + point.x, 0) / 4;
+    const cy = corners.reduce((sum, point) => sum + point.y, 0) / 4;
+    corners.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
+    const topLeft = corners.reduce((best, point, i) =>
+      point.x + point.y < corners[best].x + corners[best].y ? i : best, 0);
+    corners.push(...corners.splice(0, topLeft));
+  }
   showPhoto();
   if (corners.length === 4) {
     setStatus('✔ 4 cantos marcados. Clique em "Usar minha letra" para extrair.', 'success');
@@ -416,7 +447,7 @@ photo.onclick = event => {
 byId('reset').onclick = () => {
   corners.length = 0;
   showPhoto();
-  setStatus('↺ Marcação reiniciada. Toque no canto 1 (superior esquerdo).', 'info');
+  setStatus('↺ Marcação reiniciada. Toque nos cantos da grade.', 'info');
 };
 
 // ─── Mensagens de status ──────────────────────────────────────────────────────
@@ -500,7 +531,7 @@ function cropGlyph(image, index, project, inkRGB) {
   ctx.putImageData(pixels, 0, 0);
   const glyph = canvas(maxX - minX + 1, maxY - minY + 1);
   glyph.getContext('2d').drawImage(tile, minX, minY, glyph.width, glyph.height, 0, 0, glyph.width, glyph.height);
-  return glyph;
+  return {image: glyph, baseline: (cellHeight - labelHeight) * .72 - minY};
 }
 
 // ─── Extrair letra ────────────────────────────────────────────────────────────
@@ -511,7 +542,7 @@ byId('extract').onclick = () => {
     return (b.x-a.x)*(c.y-b.y) - (b.y-a.y)*(c.x-b.x);
   });
   if (corners.length !== 4 || turns.some(t => t < 200)) {
-    setStatus('⚠️ Confira a ordem dos quatro cantos e refaça a marcação.', 'error');
+    setStatus('⚠️ Marque os quatro cantos externos da grade, um de cada vez.', 'error');
     return;
   }
 
@@ -542,8 +573,12 @@ byId('extract').onclick = () => {
 };
 
 function activateGlyphs(extracted) {
-  glyphs.clear();
-  extracted.forEach(([ch, glyph]) => glyphs.set(ch, glyph));
+  const keep = byId('keepSamples').checked;
+  if (!keep) glyphs.clear();
+  extracted.forEach(([ch, glyph]) => {
+    if (!keep || !glyphs.has(ch)) glyphs.set(ch, glyph);
+  });
+  byId('keepSamplesOption').hidden = false;
   custom = true;
 
   byId('alignment').hidden = true;
@@ -563,7 +598,7 @@ function showGlyphPreview() {
     wrap.className = 'glyph-cell';
     wrap.title = ch;
     const img = document.createElement('img');
-    img.src = glyph.toDataURL();
+    img.src = glyph.image.toDataURL();
     img.alt = ch;
     const lbl = document.createElement('span');
     lbl.textContent = ch;
@@ -595,6 +630,7 @@ function render() {
   const pageHeight = 1123;
   const limit      = pageWidth - margin;
   const fallbackFont = `italic ${size}px "Comic Sans MS", cursive`;
+  const fillMissing = byId('fillMissing').checked;
 
   let ctx, x, y;
 
@@ -646,14 +682,10 @@ function render() {
     if (!glyph) {
       return { width: Math.max(size * .25, ctx.measureText(character).width) + size * .045 };
     }
-    const cellH  = cellHeight - labelHeight - 8;
-    const scale  = (size * 0.9) / cellH;
-    const height = glyph.height * scale;
-    const width  = glyph.width  * scale;
-    const base   = character.normalize('NFD')[0];
-    const drop   = /[gjpqy,;]/.test(base) ? size * .17 : 0;
-    const lift   = /["\'°ºª]/.test(character) ? size * .42 : /[-–—+]/.test(character) ? size * .24 : 0;
-    return { glyph, height, drawWidth: width, width: width + size * .07, offset: drop - lift };
+    const scale = size * .9 / (cellHeight - labelHeight - 8);
+    const height = glyph.image.height * scale;
+    const width = glyph.image.width * scale;
+    return {glyph: glyph.image, baseline: glyph.baseline * scale, height, drawWidth: width, width: width + size * .07};
   }
 
   newPage();
@@ -667,11 +699,17 @@ function render() {
     for (const letter of letters) {
       if (x + letter.width > limit) nextLine();
       if (letter.glyph) {
-        ctx.drawImage(letter.glyph, x, y - letter.height + (letter.offset ?? 0), letter.drawWidth, letter.height);
-      } else {
-        ctx.fillStyle = inkCSS;
-        ctx.fillText(letter.character, x, y);
-        if (custom && letter.character.trim()) missing.add(letter.character);
+        ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
+      } else if (letter.character.trim()) {
+        if (custom) missing.add(letter.character);
+        if (!custom || fillMissing) {
+          ctx.fillStyle = inkCSS;
+          ctx.fillText(letter.character, x, y);
+        } else {
+          ctx.strokeStyle = '#8b8296';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 1, y - size * .56, Math.max(2, letter.width - 3), size * .56);
+        }
       }
       x += letter.width;
     }
@@ -680,8 +718,10 @@ function render() {
   const count = pages.children.length;
   byId('pageCount').textContent = count === 1 ? '1 página A4' : `${count} páginas A4`;
   byId('png').textContent = count === 1 ? '⬇ PNG' : '⬇ PNG (1ª pág.)';
+  byId('previewSource').textContent = custom ? 'Caligrafia da sua foto' : 'Fonte de exemplo. Envie uma foto e aplique as amostras para usar sua letra.';
+  byId('fillMissingOption').hidden = !missing.size;
   byId('missing').textContent = missing.size
-    ? `Caracteres sem glifo extraído (usando fonte padrão): ${[...missing].join(' ')}.`
+    ? `Sem amostra em sua caligrafia (${fillMissing ? 'fonte de exemplo' : 'marcados com caixas'}): ${[...missing].join(' ')}.`
     : '';
 }
 
@@ -696,6 +736,7 @@ byId('size').onchange      = scheduleRender;
 byId('paper').onchange     = scheduleRender;
 byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
+byId('fillMissing').onchange = scheduleRender;
 
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick   = () => download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');

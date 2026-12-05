@@ -393,7 +393,9 @@ button:disabled { opacity: .45; cursor: default; transform: none; box-shadow: no
   .shell, .workspace, .preview, #pages {
     display: block; width: auto; margin: 0; padding: 0; background: white; border: 0;
   }
-  header, .hero, .controls, .preview-top, #missing, .site-footer { display: none !important; }
+  header, .hero, .controls, .preview-top, #previewSource, #missing, #fillMissingOption, .site-footer {
+    display: none !important;
+  }
   .page {
     width: 210mm; height: 297mm; box-shadow: none; border-radius: 0;
     break-after: page; animation: none;
@@ -454,4 +456,21 @@ button:disabled { opacity: .45; cursor: default; transform: none; box-shadow: no
   width: 100%;
   height: 34px;
   object-fit: contain;
+}
+
+
+.check-option {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-size: .9rem;
+}
+
+.check-option[hidden] {
+  display: none;
+}
+
+#previewSource {
+  margin: 0 0 8px;
 }
