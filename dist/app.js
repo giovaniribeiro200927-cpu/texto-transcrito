@@ -15,7 +15,6 @@ const photo  = byId('photo');
 const photoContext = photo.getContext('2d', { willReadFrequently: true });
 const corners = [];
 let sourceImage;
-let custom  = false;
 let request = 0;
 let reader;
 let reading = false;
@@ -747,7 +746,7 @@ function activateGlyphs(extracted) {
     if (!keep || !glyphs.has(ch)) glyphs.set(ch, glyph);
   });
   byId('keepSamplesOption').hidden = false;
-  custom = true;
+  document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
 
   byId('alignment').hidden = true;
   const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
@@ -778,6 +777,7 @@ function showGlyphPreview() {
 
 // ─── Render ───────────────────────────────────────────────────────────────────
 function render() {
+  if (!glyphs.size) return;
   const pages      = byId('pages');
   pages.replaceChildren();
 
@@ -797,7 +797,6 @@ function render() {
   const pageWidth  = 794;
   const pageHeight = 1123;
   const limit      = pageWidth - margin;
-  const exampleFont = `italic ${size}px "Comic Sans MS", cursive`;
   const sampleScale = size * .9 / (cellHeight - labelHeight - 8);
   const ascents = [...glyphs]
     .filter(([character, glyph]) => /^[aceimnorsuvwxz]$/u.test(character) && glyph.baseline > 0)
@@ -838,14 +837,10 @@ function render() {
       }
     }
 
-    if (custom) {
-      ctx.font = `italic ${size}px Georgia, serif`;
-      const xHeight = ctx.measureText('x').actualBoundingBoxAscent || size * .5;
-      const fittedSize = Math.max(size * .58, Math.min(size * 1.1, size * typicalAscent / xHeight));
-      ctx.font = `italic ${fittedSize}px Georgia, serif`;
-    } else {
-      ctx.font = exampleFont;
-    }
+    ctx.font = `italic ${size}px Georgia, serif`;
+    const xHeight = ctx.measureText('x').actualBoundingBoxAscent || size * .5;
+    const fittedSize = Math.max(size * .58, Math.min(size * 1.1, size * typicalAscent / xHeight));
+    ctx.font = `italic ${fittedSize}px Georgia, serif`;
     ctx.fillStyle = inkCSS;
     y = margin + size;
     x = margin;
@@ -880,7 +875,7 @@ function render() {
       if (letter.glyph) {
         ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
       } else if (letter.character.trim()) {
-        if (custom) missing.add(letter.character);
+        missing.add(letter.character);
         ctx.fillText(letter.character, x, y);
       }
       x += letter.width;
@@ -890,7 +885,6 @@ function render() {
   const count = pages.children.length;
   byId('pageCount').textContent = count === 1 ? '1 página A4' : `${count} páginas A4`;
   byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
-  byId('previewSource').textContent = custom ? 'Caligrafia da sua foto' : 'Fonte de exemplo. Envie uma foto e aplique as amostras para usar sua letra.';
   byId('missing').textContent = missing.size
     ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
     : '';
@@ -911,6 +905,3 @@ byId('paperColor').onchange = scheduleRender;
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick   = () => download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
 byId('print').onclick = () => window.print();
-
-// ─── Inicializa ───────────────────────────────────────────────────────────────
-render();
