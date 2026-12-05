@@ -257,6 +257,11 @@ button.primary:not(:disabled):hover, .button.primary:hover { background: var(--g
   font: 600 1.34rem/1.2 var(--serif);
 }
 .manuscript-review button { justify-self: start; }
+#uncertainReview:not(:empty) {
+  margin-top: 8px;
+  padding-left: 9px;
+  border-left: 2px solid #876339;
+}
 .glyph-preview-title { margin: 0 0 8px; color: var(--muted); font-size: .875rem; font-weight: 700; }
 .glyph-grid, .sample-grid { display: grid; gap: 6px; overflow: auto; }
 .glyph-grid { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); max-height: 160px; }
@@ -276,7 +281,7 @@ button.primary:not(:disabled):hover, .button.primary:hover { background: var(--g
 .sample-letter { width: 2.45em; padding: 3px; text-align: center; }
 .sample-card input[type="checkbox"] { margin: 2px 0; }
 
-#previewSource, #missing, #fillMissingOption { margin: 11px 22px; }
+#previewSource, #missing { margin: 11px 22px; }
 #missing { color: var(--muted); font-size: .84rem; }
 #missing:empty { display: none; }
 .paper-bed {
@@ -312,7 +317,7 @@ button.primary:not(:disabled):hover, .button.primary:hover { background: var(--g
   .intro p { padding-left: 12px; }
   .workspace { padding-block: 20px 36px; }
   .step-header, .preview-top, .step-body { padding-inline: 14px; }
-  #previewSource, #missing, #fillMissingOption { margin-inline: 14px; }
+  #previewSource, #missing { margin-inline: 14px; }
 }
 
 @page { size: A4; margin: 0; }
@@ -326,7 +331,7 @@ button.primary:not(:disabled):hover, .button.primary:hover { background: var(--g
     border: 0;
     background: white;
   }
-  .skip-link, .site-header, .intro, .controls, .preview-top, #previewSource, #missing, #fillMissingOption, .site-footer {
+  .skip-link, .site-header, .intro, .controls, .preview-top, #previewSource, #missing, .site-footer {
     display: none !important;
   }
   .page { width: 210mm; height: 297mm; box-shadow: none; break-after: page; }
