@@ -338,6 +338,6 @@ button.primary:not(:disabled):hover, .button.primary:hover { background: var(--g
   .skip-link, .site-header, .intro, .controls, .preview-top, #previewSource, #missing, .site-footer {
     display: none !important;
   }
-  .page { width: 210mm; height: 297mm; box-shadow: none; break-after: page; }
+  .page { width: var(--print-width, 210mm); height: var(--print-height, 297mm); box-shadow: none; break-after: page; }
   .page:last-child { break-after: auto; }
 }

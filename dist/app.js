@@ -814,6 +814,14 @@ function showGlyphPreview() {
 }
 
 // ─── Render ───────────────────────────────────────────────────────────────────
+const pageModels = {
+  a4: {label: 'A4', width: 210, height: 297, ruling: 'plain', margin: 18},
+  college: {label: 'Universitário', width: 200, height: 275, ruling: 'lined', margin: 20},
+  school: {label: 'Escolar', width: 148, height: 210, ruling: 'lined', margin: 16},
+  grid: {label: 'Quadriculado', width: 148, height: 210, ruling: 'grid', margin: 15},
+  dots: {label: 'Pontilhado', width: 148, height: 210, ruling: 'dots', margin: 15},
+};
+
 function render() {
   if (!glyphs.size) return;
   const pages      = byId('pages');
@@ -821,6 +829,11 @@ function render() {
 
   const size       = Number(byId('size').value);
   const paperStyle = byId('paper').value;
+  const model = pageModels[byId('pageModel').value] ?? pageModels.a4;
+  const {width, height} = model;
+  byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
+  pages.style.setProperty('--print-width', `${width}mm`);
+  pages.style.setProperty('--print-height', `${height}mm`);
   const inkKey     = byId('inkColor').value;
   const paperKey   = byId('paperColor').value;
 
@@ -831,9 +844,9 @@ function render() {
 
   const line       = size * 1.95;
   const missing    = new Set();
-  const margin     = 68;
-  const pageWidth  = 794;
-  const pageHeight = 1123;
+  const margin     = Math.round(model.margin * 96 / 25.4);
+  const pageWidth  = Math.round(width * 96 / 25.4);
+  const pageHeight = Math.round(height * 96 / 25.4);
   const limit      = pageWidth - margin;
   const sampleScale = size * .9 / (cellHeight - labelHeight - 8);
   const ascents = [...glyphs]
@@ -873,6 +886,21 @@ function render() {
       for (let gy = margin; gy <= pageHeight - margin; gy += step) {
         ctx.beginPath(); ctx.moveTo(margin, gy); ctx.lineTo(limit, gy); ctx.stroke();
       }
+    } else if (paperStyle === 'dots') {
+      ctx.fillStyle = rulerColor;
+      for (let gy = margin; gy <= pageHeight - margin; gy += 19) {
+        for (let gx = margin; gx <= limit; gx += 19) {
+          ctx.fillRect(gx, gy, 1.5, 1.5);
+        }
+      }
+    }
+
+    if (model.margin >= 16 && model.ruling === 'lined' && paperStyle === 'lined') {
+      ctx.strokeStyle = '#ce9b9b';
+      ctx.beginPath();
+      ctx.moveTo(margin - 9, margin);
+      ctx.lineTo(margin - 9, pageHeight - margin);
+      ctx.stroke();
     }
 
     ctx.font = `italic ${size}px Georgia, serif`;
@@ -921,7 +949,7 @@ function render() {
   }
 
   const count = pages.children.length;
-  byId('pageCount').textContent = count === 1 ? '1 página A4' : `${count} páginas A4`;
+  byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
   byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
   byId('missing').textContent = missing.size
     ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
@@ -937,9 +965,19 @@ function scheduleRender() {
 byId('draft').oninput      = scheduleRender;
 byId('size').onchange      = scheduleRender;
 byId('paper').onchange     = scheduleRender;
+byId('pageModel').onchange = () => {
+  byId('paper').value = pageModels[byId('pageModel').value].ruling;
+  render();
+};
 byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
 
 // ─── Exportar ─────────────────────────────────────────────────────────────────
-byId('png').onclick   = () => download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
-byId('print').onclick = () => window.print();
+byId('png').onclick = () => {
+  render();
+  download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
+};
+byId('print').onclick = () => {
+  render();
+  window.print();
+};
