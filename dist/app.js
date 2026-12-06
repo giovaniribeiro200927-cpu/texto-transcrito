@@ -439,6 +439,17 @@ byId('addCrop').onclick = () => {
   byId('sampleSummary').textContent = 'Confira os recortes marcados antes de usar as letras.';
 };
 
+function rotatePhoto(source, angle) {
+  if (!angle) return source;
+  const sideways = angle % 180 !== 0;
+  const target = canvas(sideways ? source.height : source.width, sideways ? source.width : source.height);
+  const ctx = target.getContext('2d');
+  ctx.translate(target.width / 2, target.height / 2);
+  ctx.rotate(angle * Math.PI / 180);
+  ctx.drawImage(source, -source.width / 2, -source.height / 2);
+  return target;
+}
+
 function readManuscript(image, current) {
   const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
   const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
@@ -461,7 +472,7 @@ function readManuscript(image, current) {
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
   try {
-    reader ??= new Worker(new URL('handwriting-worker.js?v=4', document.baseURI), {type: 'module'});
+    reader ??= new Worker(new URL('handwriting-worker.js?v=5', document.baseURI), {type: 'module'});
     reader.onerror = failed;
     reader.onmessageerror = failed;
     reader.onmessage = ({data}) => {
@@ -479,9 +490,17 @@ function readManuscript(image, current) {
       } else if (data.recognition) {
         reading = false;
         stopReading();
+        if (data.angle) {
+          manuscriptImage = rotatePhoto(source, data.angle);
+          manuscriptPage = handwriting.prepare(manuscriptImage);
+          manualPhoto.width = manuscriptImage.width;
+          manualPhoto.height = manuscriptImage.height;
+          cropCorners.length = 0;
+          updateManualCrop();
+        }
         recognition = data.recognition;
         if (!recognition.length) {
-          setStatus('Nenhuma linha legível encontrada. Envie uma foto mais nítida ou recorte uma letra na foto.', 'error');
+          setStatus('Nenhuma linha legível encontrada. Confira se a página está inteira, sem reflexo e com as letras em foco, ou use o recorte manual.', 'error');
           return;
         }
         byId('automaticReview').hidden = false;
@@ -490,7 +509,12 @@ function readManuscript(image, current) {
           .join(' ')).join('\n');
         const uncertain = recognition.flat().reduce((sum, part) =>
           sum + part.tokens.filter(token => token.uncertain).length, 0);
-        byId('uncertainReview').textContent = uncertain
+        const letters = recognition.flatMap(line => line.flatMap(part => part.tokens))
+          .filter(token => token.letter.trim());
+        const weak = letters.filter(token => token.score < .55).length;
+        byId('uncertainReview').textContent = weak > letters.length * .25
+          ? 'Parte da escrita ficou difícil de ler. Revise o texto ou tente uma foto mais nítida, sem reflexo.'
+          : uncertain
           ? `${uncertain === 1 ? 'A IA teve dúvida em 1 caractere' : `A IA teve dúvida em ${uncertain} caracteres`}. Confira o texto reconhecido antes de usar.`
           : '';
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
@@ -499,7 +523,7 @@ function readManuscript(image, current) {
         const message = automaticSamples.size
           ? 'Imagem analisada. Confira os recortes das letras antes de aplicar.'
           : 'Texto reconhecido. Use o recorte manual se quiser adicionar letras desta foto.';
-        setStatus(message, automaticSamples.size ? 'success' : 'info');
+        setStatus(data.angle ? 'Orientação corrigida. ' + message : message, automaticSamples.size ? 'success' : 'info');
       }
     };
     reader.postMessage({photo: {width: photo.width, height: photo.height, data: photo.data}}, [photo.data.buffer]);
@@ -527,12 +551,20 @@ byId('file').onchange = async event => {
   clearManuscriptReview();
   byId('alignment').hidden = true;
   const manuscript = byId('sourceMode').value === 'manuscript';
+  if (!selected.size) {
+    setStatus('O arquivo está vazio. Escolha a foto original e tente novamente.', 'error');
+    return;
+  }
   const image   = new Image();
   const url     = URL.createObjectURL(selected);
   try {
     image.src = url;
     await image.decode();
     if (current !== request) return;
+    if (Math.min(image.naturalWidth, image.naturalHeight) < 80) {
+      setStatus('A imagem é pequena demais para distinguir as letras. Envie a foto original ou um recorte maior.', 'error');
+      return;
+    }
     if (manuscript) {
       readManuscript(image, current);
       return;
@@ -547,7 +579,7 @@ byId('file').onchange = async event => {
     showPhoto();
   } catch {
     if (current === request) {
-      const message = manuscript ? 'Não consegui processar a foto. Tente um JPEG ou PNG menor.' : 'Não consegui abrir a foto. Tente JPEG ou PNG.';
+      const message = manuscript ? 'Não consegui abrir ou processar o arquivo. Se for HEIC, PDF ou um arquivo danificado, exporte a página como JPEG ou PNG.' : 'Não consegui abrir a foto. Tente JPEG ou PNG.';
       setStatus(message, 'error');
     }
   } finally {
