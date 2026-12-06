@@ -249,6 +249,7 @@ async function readRegion(ort, reader, alphabet, images, box) {
     output.dispose();
   }
   const [raw, enhanced] = readings;
+  if (!enhanced) return raw;
   const enhancedWins = quality(enhanced) > quality(raw) + .012;
   const preferred = enhancedWins ? enhanced : raw;
   const other = enhancedWins ? raw : enhanced;
@@ -263,6 +264,35 @@ async function readRegion(ort, reader, alphabet, images, box) {
   });
 }
 
+function rotatePhoto(source, angle) {
+  if (!angle) return source;
+  const sideways = angle % 180 !== 0;
+  const target = new OffscreenCanvas(sideways ? source.height : source.width, sideways ? source.width : source.height);
+  const ctx = target.getContext('2d');
+  ctx.translate(target.width / 2, target.height / 2);
+  ctx.rotate(angle * Math.PI / 180);
+  ctx.drawImage(source, -source.width / 2, -source.height / 2);
+  return target;
+}
+
+async function orient(ort, detector, reader, alphabet, image) {
+  let best;
+  for (const angle of [0, 180, 90, 270]) {
+    const source = rotatePhoto(image, angle);
+    const regions = await findRegions(ort, detector, source);
+    const candidates = regions.filter(box => box.right - box.left >= 1.4 * (box.bottom - box.top))
+      .sort((a, b) => (b.right - b.left) - (a.right - a.left)).slice(0, 3);
+    let evidence = 0;
+    for (const box of candidates) {
+      const tokens = await readRegion(ort, reader, alphabet, [source], box);
+      evidence += tokens.reduce((sum, token) =>
+        sum + (/\p{L}/u.test(token.letter) ? token.score ** 3 : 0), 0);
+    }
+    if (!best || evidence > best.evidence * 1.08) best = {source, angle, evidence, regions};
+  }
+  return best;
+}
+
 self.onmessage = async ({data: {photo}}) => {
   try {
     engine ??= loadEngine().catch(error => {
@@ -270,11 +300,11 @@ self.onmessage = async ({data: {photo}}) => {
       throw error;
     });
     const {ort, detector, reader, alphabet} = await engine;
-    const image = new OffscreenCanvas(photo.width, photo.height);
-    image.getContext('2d', {willReadFrequently: true}).putImageData(new ImageData(photo.data, photo.width, photo.height), 0, 0);
+    const input = new OffscreenCanvas(photo.width, photo.height);
+    input.getContext('2d', {willReadFrequently: true}).putImageData(new ImageData(photo.data, photo.width, photo.height), 0, 0);
     self.postMessage({detecting: true});
+    const {source: image, angle, regions} = await orient(ort, detector, reader, alphabet, input);
     const enhanced = enhancePhoto(image);
-    const regions = await findRegions(ort, detector, image);
     const recovered = await findRegions(ort, detector, enhanced);
     for (const box of recovered) {
       if (!regions.some(region => overlapping(region, box))) regions.push(box);
@@ -294,7 +324,7 @@ self.onmessage = async ({data: {photo}}) => {
       }
       if (parts.length) recognition.push(parts);
     }
-    self.postMessage({recognition});
+    self.postMessage({recognition, angle});
   } catch (error) {
     console.error('Traço: falha no reconhecimento local', error);
     self.postMessage({failed: true});
