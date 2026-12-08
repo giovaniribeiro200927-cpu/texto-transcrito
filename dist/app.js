@@ -777,13 +777,13 @@ byId('extract').onclick = () => {
   });
 };
 
-function activateGlyphs(extracted) {
-  const keep = byId('keepSamples').checked;
+function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   if (!keep) glyphs.clear();
   extracted.forEach(([ch, glyph]) => {
     if (!keep || !glyphs.has(ch)) glyphs.set(ch, glyph);
   });
   byId('keepSamplesOption').hidden = false;
+  byId('saveFontForm').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
 
   byId('alignment').hidden = true;
@@ -792,6 +792,86 @@ function activateGlyphs(extracted) {
   setStepDone('step1', 'badge1');
   showGlyphPreview();
   render();
+}
+
+const fontLibraryKey = 'traco.font-library.v1';
+const savedFont = byId('savedFont');
+const fontStatus = byId('fontStatus');
+const loadFont = byId('loadFont');
+
+function savedFonts() {
+  return JSON.parse(localStorage.getItem(fontLibraryKey) ?? '[]');
+}
+
+function showSavedFonts(selected = savedFont.value) {
+  const fonts = savedFonts().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  savedFont.replaceChildren(new Option(fonts.length ? 'Selecione uma fonte' : 'Nenhuma fonte salva', ''));
+  for (const {name} of fonts) savedFont.add(new Option(name, name));
+  if (fonts.some(font => font.name === selected)) savedFont.value = selected;
+  savedFont.disabled = !fonts.length;
+  loadFont.disabled = !savedFont.value;
+}
+
+savedFont.onchange = () => { loadFont.disabled = !savedFont.value; };
+
+byId('saveFontForm').onsubmit = event => {
+  event.preventDefault();
+  const nameInput = byId('fontName');
+  const name = nameInput.value.trim().normalize('NFC');
+  if (!name || !glyphs.size) {
+    fontStatus.textContent = 'Ative uma caligrafia e digite um nome para salvar.';
+    return;
+  }
+  try {
+    const fonts = savedFonts();
+    if (fonts.some(font => font.name.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) {
+      fontStatus.textContent = 'Já existe uma fonte com esse nome. Escolha outro nome para guardar as duas.';
+      return;
+    }
+    const samples = [...glyphs].map(([character, {image, baseline}]) =>
+      ({character, baseline, png: image.toDataURL()}));
+    localStorage.setItem(fontLibraryKey, JSON.stringify([...fonts, {name, samples}]));
+    showSavedFonts(name);
+    nameInput.value = '';
+    fontStatus.textContent = `Fonte “${name}” salva neste navegador.`;
+  } catch {
+    fontStatus.textContent = 'Não foi possível salvar. Verifique se o navegador permite armazenar dados e tem espaço disponível.';
+  }
+};
+
+loadFont.onclick = async () => {
+  const name = savedFont.value;
+  if (!name) return;
+  const current = ++request;
+  stopReading();
+  loadFont.disabled = true;
+  try {
+    const font = savedFonts().find(item => item.name === name);
+    if (!font?.samples.length) throw new Error('Fonte indisponível');
+    const samples = await Promise.all(font.samples.map(async ({character, baseline, png}) => {
+      const source = new Image();
+      source.src = png;
+      await source.decode();
+      const image = canvas(source.naturalWidth, source.naturalHeight);
+      image.getContext('2d').drawImage(source, 0, 0);
+      return [character, {image, baseline}];
+    }));
+    if (current !== request) return;
+    clearManuscriptReview();
+    activateGlyphs(samples, false);
+    setStatus(`Fonte “${name}” ativa. Você já pode escrever e exportar.`, 'success');
+    fontStatus.textContent = `Fonte “${name}” carregada.`;
+  } catch {
+    if (current === request) fontStatus.textContent = 'Não foi possível carregar essa fonte.';
+  } finally {
+    loadFont.disabled = !savedFont.value;
+  }
+};
+
+try {
+  showSavedFonts();
+} catch {
+  fontStatus.textContent = 'O navegador não disponibilizou as fontes salvas.';
 }
 
 // ─── Prévia dos glifos ────────────────────────────────────────────────────────
