@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=6">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=3" defer></script>
-  <script src="app.js?v=8" defer></script>
+  <script src="app.js?v=9" defer></script>
 </head>
 <body>
 
@@ -75,6 +75,25 @@
           <input class="file" id="file" type="file" accept="image/*">
         </div>
 
+        <details class="manual-samples">
+          <summary>Fontes salvas</summary>
+          <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
+          <label class="field" for="savedFont">Escolher fonte</label>
+          <select id="savedFont" disabled>
+            <option value="">Nenhuma fonte salva</option>
+          </select>
+          <div class="actions">
+            <button id="loadFont" type="button" disabled>Usar fonte salva</button>
+          </div>
+          <form id="saveFontForm" hidden>
+            <label class="field" for="fontName">Nome da fonte atual</label>
+            <input id="fontName" type="text" maxlength="60" required>
+            <div class="actions">
+              <button type="submit">Salvar fonte atual</button>
+            </div>
+          </form>
+          <p id="fontStatus" class="step-desc" role="status"></p>
+        </details>
         <p id="status" role="status" class="status-msg"></p>
         <label class="check-option" id="keepSamplesOption" hidden>
           <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
