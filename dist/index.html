@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=10">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=15" defer></script>
+  <script src="app.js?v=16" defer></script>
 </head>
 <body>
 
@@ -33,38 +33,63 @@
 
 <main class="shell" id="estudio">
   <section id="inicio" class="lobby" aria-labelledby="intro-title">
-    <div class="intro">
-      <div>
-        <h1 id="intro-title">Seu texto, <em>sua letra.</em></h1>
-        <p>Transforme sua caligrafia em manuscritos para baixar e imprimir.</p>
-        <a class="button primary lobby-start" href="#step1" data-lobby-source="manuscript">Criar manuscrito</a>
-      </div>
-      <div class="lobby-paper" aria-hidden="true">
-        <span>Aa</span>
+    <div class="lobby-heading">
+      <h1 id="intro-title">Explore os modelos</h1>
+      <label class="model-search">
+        <span>Buscar modelos</span>
+        <input id="lobbySearch" type="search" placeholder="Ex.: caderno pautado">
+      </label>
+      <div class="lobby-filters" role="group" aria-label="Categorias">
+        <button type="button" data-category="all" aria-pressed="true">Tudo</button>
+        <button type="button" data-category="paper" aria-pressed="false">Papel e caderno</button>
+        <button type="button" data-category="tools" aria-pressed="false">Ferramentas</button>
       </div>
     </div>
-    <h2>Escolha como começar</h2>
-    <div class="lobby-options">
-      <a class="lobby-option" href="#step1" id="replaceEntry">
-        <span class="lobby-symbol" aria-hidden="true">Aa → Aa</span>
-        <strong>Substituir texto de uma imagem</strong>
-        <span>Reescreva uma folha na sua caligrafia.</span>
-      </a>
-      <a class="lobby-option" href="#step1" data-lobby-fonts>
-        <span class="lobby-symbol" aria-hidden="true">Aa</span>
-        <strong>Fontes salvas</strong>
-        <span>Use uma caligrafia guardada neste navegador.</span>
-      </a>
-      <a class="lobby-option" href="#step1" data-lobby-source="template">
-        <span class="lobby-symbol" aria-hidden="true">Abc</span>
-        <strong>Alfabeto e números</strong>
-        <span>Baixe a folha modelo para preencher.</span>
-      </a>
-      <a class="lobby-option" href="#step1" data-lobby-source="math">
-        <span class="lobby-symbol" aria-hidden="true">x²</span>
-        <strong>Matemática</strong>
-        <span>Baixe a folha de símbolos e incógnitas.</span>
-      </a>
+    <div class="lobby-gallery">
+      <h2>Modelos e atalhos</h2>
+      <div class="lobby-options" id="lobbyOptions">
+        <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="ink" data-lobby-source="manuscript">
+          <span class="lobby-thumbnail" aria-hidden="true"><span>Aa</span></span>
+          <strong>Manuscrito</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="rewrite" id="replaceEntry">
+          <span class="lobby-thumbnail" aria-hidden="true"><span>Aa</span></span>
+          <strong>Reescrever uma folha</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="ink" data-lobby-fonts>
+          <span class="lobby-thumbnail" aria-hidden="true"><span>Ab</span></span>
+          <strong>Fontes salvas</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="grid" data-lobby-source="template">
+          <span class="lobby-thumbnail" aria-hidden="true"><span>A 1</span></span>
+          <strong>Alfabeto e números</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="grid" data-lobby-source="math">
+          <span class="lobby-thumbnail" aria-hidden="true"><span>x²</span></span>
+          <strong>Matemática</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="paper" data-pattern="plain" data-lobby-model="a4">
+          <span class="lobby-thumbnail" aria-hidden="true"><span></span></span>
+          <strong>A4 lisa</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="paper" data-pattern="lined" data-lobby-model="college">
+          <span class="lobby-thumbnail" aria-hidden="true"><span></span></span>
+          <strong>Caderno universitário</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="paper" data-pattern="lined" data-lobby-model="school">
+          <span class="lobby-thumbnail" aria-hidden="true"><span></span></span>
+          <strong>Caderno escolar</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="paper" data-pattern="grid" data-lobby-model="grid">
+          <span class="lobby-thumbnail" aria-hidden="true"><span></span></span>
+          <strong>Caderno quadriculado</strong>
+        </a>
+        <a class="lobby-option" href="#step1" data-kind="paper" data-pattern="dots" data-lobby-model="dots">
+          <span class="lobby-thumbnail" aria-hidden="true"><span></span></span>
+          <strong>Caderno pontilhado</strong>
+        </a>
+      </div>
+      <p id="lobbyEmpty" role="status" hidden>Nenhum modelo encontrado.</p>
     </div>
   </section>
 
