@@ -9,16 +9,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=6">
+  <link rel="stylesheet" href="studio.css?v=7">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
-  <script src="handwriting.js?v=4" defer></script>
+  <script src="handwriting.js?v=5" defer></script>
   <script src="grid-detection.js?v=1" defer></script>
-  <script src="app.js?v=23" defer></script>
-  <script src="calibration.js?v=1" defer></script>
+  <script src="letter-variation.js?v=1" defer></script>
+  <script src="app.js?v=24" defer></script>
+  <script src="calibration.js?v=2" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
-  <script src="studio.js?v=5" defer></script>
+  <script src="studio.js?v=6" defer></script>
   <script src="notebooks.js?v=1" defer></script>
 </head>
 <body>
@@ -364,6 +365,9 @@
           <label class="check-option" id="keepSamplesOption" hidden>
             <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
           </label>
+          <label class="check-option" id="appendVariantsOption" hidden>
+            <input id="appendVariants" type="checkbox"> Adicionar alternativas aos caracteres já ativos
+          </label>
           <label for="calibrationPhrase">Frase de teste</label>
           <input type="text" id="calibrationPhrase" value="Minha letra tem vida." maxlength="90">
           <p class="note" id="calibrationMissing" role="status"></p>
@@ -404,6 +408,7 @@
             </div>
           </div>
           <p id="sampleSummary" role="status" class="step-desc"></p>
+          <p class="note">Selecione até quatro recortes válidos por caractere. Você também pode recortar outras ocorrências da mesma letra na foto.</p>
           <div id="sampleGrid" class="sample-grid"></div>
           <p id="sampleSelection" class="step-desc" role="status"></p>
           <button id="applySamples" class="primary" type="button" disabled>Usar letras selecionadas</button>
@@ -423,7 +428,8 @@
           <a class="button primary" href="#step2">Ir para o editor</a>
         <!-- Prévia dos glifos extraídos -->
         <details id="glyphPreview" class="manual-samples" hidden>
-          <summary>Ver caracteres da fonte</summary>
+          <summary>Ver caracteres e alternativas da fonte</summary>
+          <p class="note">A amostra principal é usada no modo uniforme. Alterações aqui afetam a caligrafia ativa e podem ser guardadas na biblioteca.</p>
           <div id="glyphGrid" class="glyph-grid"></div>
         </details>
         </div>
@@ -515,6 +521,36 @@
             </select>
           </label>
         </div>
+        <details class="manual-samples" id="variationSettings">
+          <summary>Variações da caligrafia</summary>
+          <label for="variationMode">Modo da escrita</label>
+          <select id="variationMode">
+            <option value="uniform">Uniforme</option>
+            <option value="natural">Natural</option>
+            <option value="custom">Personalizado</option>
+          </select>
+          <p class="note" id="variationHint"></p>
+          <div class="settings" id="customVariations" hidden>
+            <label><span class="settings-label">Alternar amostras</span>
+              <select id="variationSamples"><option value="on">Sim</option><option value="off">Não</option></select>
+            </label>
+            <label><span class="settings-label">Inclinação</span>
+              <select id="variationTilt"><option value="0">Fixa</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Altura na linha</span>
+              <select id="variationBaseline"><option value="0">Fixa</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Tamanho</span>
+              <select id="variationSize"><option value="0">Fixo</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Espaçamento</span>
+              <select id="variationSpacing"><option value="0">Fixo</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Intensidade da tinta</span>
+              <select id="variationInk"><option value="0">Uniforme</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+          </div>
+        </details>
         <details class="manual-samples">
           <summary>Espaçamento e papel</summary>
           <div class="settings">

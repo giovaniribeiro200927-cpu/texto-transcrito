@@ -297,3 +297,8 @@ button, .button { border-radius: 8px; }
   }
   #notebookPrint > canvas + canvas { break-before: page; }
 }
+
+#variationMode { display: block; }
+.glyph-variant { display: grid; justify-items: center; gap: 4px; }
+.glyph-variant button { min-height: 30px; padding: 2px 4px; font-size: .7rem; }
+#glyphGrid:has(.glyph-variant button) { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); align-items: start; }

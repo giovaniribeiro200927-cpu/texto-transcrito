@@ -187,6 +187,10 @@ const studioProjects = (() => {
         activateGlyphs(samples, false);
       } else {
         glyphs.clear();
+        byId('keepSamplesOption').hidden = true;
+        byId('keepSamples').checked = false;
+        byId('appendVariants').checked = false;
+        updateAppendVariants();
         savedFont.onchange();
         for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
         byId('glyphPreview').hidden = true;

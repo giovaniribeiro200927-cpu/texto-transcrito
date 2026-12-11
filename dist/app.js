@@ -64,6 +64,7 @@ let manuscriptImage;
 let recognition = [];
 let automaticSamples = new Map();
 const manualSamples = new Map();
+const reviewSources = new WeakMap();
 const cropCorners = [];
 const manualPhoto = byId('manualPhoto');
 
@@ -349,16 +350,20 @@ function updateApplyButton() {
 
 function showSampleCards() {
   const grid = byId('sampleGrid');
-  const previous = new Map([...grid.children].map(card => [card.dataset.character, card]));
+  const previous = new Map([...grid.children].map(card => [card.dataset.sampleId, card]));
   grid.replaceChildren();
-  const samples = new Map([...automaticSamples, ...manualSamples]);
-  for (const [character, glyph] of samples) {
+  const samples = [
+    ...[...automaticSamples].flatMap(([character, glyph]) => glyphSamples(glyph).map((sample, i) => [character, sample, i, false])),
+    ...[...manualSamples].flatMap(([character, recuts]) => recuts.map((sample, i) => [character, sample, i, true])),
+  ];
+  for (const [character, glyph, index, manual] of samples) {
     const card = document.createElement('div');
     card.className = 'sample-card';
     card.dataset.character = character;
-    card.dataset.manual = String(manualSamples.has(character));
+    card.dataset.sampleId = `${manual ? 'manual' : 'ocr'}:${character}:${index}`;
+    reviewSources.set(card, glyph);
     const img = document.createElement('img');
-    img.src = glyph.image.toDataURL();
+    img.src = glyphPNG(glyph.image);
     img.alt = 'Recorte da foto';
     const letter = document.createElement('input');
     letter.type = 'text';
@@ -366,14 +371,15 @@ function showSampleCards() {
     letter.maxLength = 3;
     letter.autocomplete = 'off';
     letter.spellcheck = false;
-    letter.setAttribute('aria-label', `Corrigir rótulo do recorte sugerido para ${character}`);
+    const sampleLabel = `${character}, ${manual ? 'recorte manual' : 'recorte automático'} ${index + 1}`;
+    letter.setAttribute('aria-label', `Corrigir rótulo: ${sampleLabel}`);
     const check = document.createElement('input');
     check.type = 'checkbox';
-    check.setAttribute('aria-label', `Usar recorte sugerido para ${character}`);
-    const old = previous.get(character);
-    const keep = old?.dataset.manual === card.dataset.manual && old.querySelector('img').src === img.src;
+    check.setAttribute('aria-label', `Usar amostra: ${sampleLabel}`);
+    const old = previous.get(card.dataset.sampleId);
+    const keep = old?.querySelector('img').src === img.src;
     letter.value = keep ? old.querySelector('input[type="text"]').value : character;
-    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character) || glyph.suggested === true;
+    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manual || (index === 0 && glyph.suggested === true);
     const adjustments = document.createElement('details');
     adjustments.className = 'sample-adjustments';
     const summary = document.createElement('summary');
@@ -442,11 +448,10 @@ byId('copyTranscription').onclick = () => {
   byId('sampleSummary').textContent = 'Leitura copiada para o documento. Confira os recortes e selecione as letras para ativar sua caligrafia.';
 };
 function reviewedGlyph(card) {
-  const character = card.dataset.character;
-  const glyph = manualSamples.get(character) ?? automaticSamples.get(character);
+  const glyph = reviewSources.get(card);
   const width = Number(card.querySelector('[data-adjustment="width"]').value);
   const baseline = Number(card.querySelector('[data-adjustment="baseline"]').value);
-  if (!baseline && width === 100) return glyph;
+  if (!baseline && width === 100) return {image: glyph.image, baseline: glyph.baseline};
   const image = canvas(Math.max(1, Math.round(glyph.image.width * width / 100)), glyph.image.height);
   image.getContext('2d').drawImage(glyph.image, 0, 0, image.width, image.height);
   return {image, baseline: glyph.baseline + image.height * baseline / 100};
@@ -461,20 +466,25 @@ byId('applySamples').onclick = () => {
     const card = input.closest('.sample-card');
     const label = card.querySelector('input[type="text"]');
     const character = validLetter(label.value);
-    if (!character || selected.has(character)) {
-      byId('sampleSummary').textContent = character
-        ? `Você marcou dois recortes para ${character}. Deixe só um deles selecionado.`
-        : 'Digite um único caractere válido para cada recorte marcado.';
+    if (!character) {
+      byId('sampleSummary').textContent = 'Digite um único caractere válido para cada recorte marcado.';
       label.focus();
       return;
     }
-    selected.set(character, reviewedGlyph(card));
+    const prior = selected.get(character);
+    if (prior && glyphSamples(prior).length >= glyphSampleLimit) {
+      byId('sampleSummary').textContent = `Selecione até ${glyphSampleLimit} amostras para ${character}.`;
+      input.focus();
+      return;
+    }
+    selected.set(character, combineGlyphSamples(prior, reviewedGlyph(card)));
   }
   if (reading) {
     request++;
     stopReading();
   }
-  activateGlyphs([...selected]);
+  const keep = byId('keepSamples').checked;
+  activateGlyphs([...selected], keep, keep && byId('appendVariants').checked);
 };
 
 function updateManualCrop() {
@@ -522,7 +532,15 @@ byId('addCrop').onclick = () => {
     byId('manualStatus').textContent = 'O recorte ficou sem tinta. Marque os cantos ao redor da letra.';
     return;
   }
-  manualSamples.set(character, glyph);
+  const recuts = manualSamples.get(character) ?? [];
+  if (recuts.length >= glyphSampleLimit || (recuts.length && recuts.some(sample =>
+    sample.baseline === glyph.baseline && glyphPNG(sample.image) === glyphPNG(glyph.image)))) {
+    byId('manualStatus').textContent = recuts.length >= glyphSampleLimit
+      ? `Já há ${glyphSampleLimit} recortes manuais para ${character} nesta foto.`
+      : 'Esse recorte já foi adicionado. Selecione outra ocorrência na foto.';
+    return;
+  }
+  manualSamples.set(character, [...recuts, glyph]);
   byId('manualLetter').value = '';
   cropCorners.length = 0;
   updateManualCrop();
@@ -979,12 +997,20 @@ byId('extract').onclick = () => {
   });
 };
 
-function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
+function updateAppendVariants() {
+  byId('appendVariantsOption').hidden = byId('keepSamplesOption').hidden || !byId('keepSamples').checked;
+}
+
+byId('keepSamples').addEventListener('change', updateAppendVariants);
+
+function activateGlyphs(extracted, keep = byId('keepSamples').checked, append = false) {
   if (!keep) glyphs.clear();
   extracted.forEach(([ch, glyph]) => {
-    if (!keep || !glyphs.has(ch)) glyphs.set(ch, glyph);
+    if (!glyphs.has(ch)) glyphs.set(ch, glyph);
+    else if (append) glyphs.set(ch, combineGlyphSamples(glyphs.get(ch), glyph));
   });
   byId('keepSamplesOption').hidden = false;
+  updateAppendVariants();
   byId('saveFontForm').hidden = false;
   savedFont.onchange();
   calibrationEvent('finish');
@@ -993,8 +1019,7 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
 
 
   byId('alignment').hidden = true;
-  const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
-  setStatus(`✅ ${count}! Sua letra está ativa.`, 'success');
+  updateActiveFontStatus();
   setStepDone('step1', 'badge1');
   showGlyphPreview();
   render();
@@ -1137,21 +1162,65 @@ try {
 }
 
 // ─── Prévia dos glifos ────────────────────────────────────────────────────────
+function updateActiveFontStatus() {
+  const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
+  const total = [...glyphs.values()].reduce((sum, glyph) => sum + glyphSamples(glyph).length, 0);
+  const detail = total > glyphs.size ? ` ${total} amostras ao todo.` : '';
+  setStatus(`✅ ${count}! Sua letra está ativa.${detail}`, 'success');
+}
+
+function updateGlyphVariants(character, samples, removedIndex) {
+  const {image, baseline} = samples[0];
+  glyphs.set(character, {image, baseline, variants: samples.slice(1)});
+  showGlyphPreview();
+  const group = [...byId('glyphGrid').children].find(cell => cell.dataset.character === character);
+  const controls = group.querySelectorAll('button');
+  const focus = controls[Math.min(removedIndex * 2, controls.length - 1)] ?? byId('glyphPreview').querySelector('summary');
+  focus.focus({preventScroll: true});
+  updateActiveFontStatus();
+  render();
+  document.dispatchEvent(new Event('traco:glyphs'));
+}
+
 function showGlyphPreview() {
   const grid = byId('glyphGrid');
   grid.replaceChildren();
-  glyphs.forEach((glyph, ch) => {
-    const wrap = document.createElement('div');
-    wrap.className = 'glyph-cell';
-    wrap.title = ch;
-    const img = document.createElement('img');
-    img.src = glyph.image.toDataURL();
-    img.alt = ch;
-    const lbl = document.createElement('span');
-    lbl.textContent = ch;
-    wrap.append(img, lbl);
-    grid.append(wrap);
-  });
+  for (const [character, glyph] of glyphs) {
+    const group = document.createElement('div');
+    group.className = 'glyph-cell';
+    group.dataset.character = character;
+    const label = document.createElement('strong');
+    label.textContent = character;
+    group.append(label);
+    const samples = glyphSamples(glyph);
+    for (const [index, sample] of samples.entries()) {
+      const card = document.createElement('div');
+      card.className = 'glyph-variant';
+      const image = document.createElement('img');
+      image.src = glyphPNG(sample.image);
+      image.alt = index === 0 ? `${character}, amostra principal` : `${character}, alternativa ${index}`;
+      card.append(image);
+      if (samples.length > 1) {
+        if (index > 0) {
+          const promote = document.createElement('button');
+          promote.type = 'button';
+          promote.textContent = 'Tornar principal';
+          promote.setAttribute('aria-label', `Tornar principal: ${character}, alternativa ${index}`);
+          promote.onclick = () => updateGlyphVariants(character,
+            [sample, ...samples.filter((_, i) => i !== index)], 0);
+          card.append(promote);
+        }
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remover';
+        remove.setAttribute('aria-label', `Remover amostra ${index + 1} de ${character}`);
+        remove.onclick = () => updateGlyphVariants(character, samples.filter((_, i) => i !== index), index);
+        card.append(remove);
+      }
+      group.append(card);
+    }
+    grid.append(group);
+  }
   byId('glyphPreview').hidden = false;
 }
 
@@ -1321,14 +1390,56 @@ function render(demo) {
     if (y > pageHeight - margin) newPage();
   }
 
+  const mode = demo?.demoVariation ?? setting('variationMode', 'uniform');
+  const variable = mode === 'natural' || mode === 'custom';
+  const alternateSamples = variable && (mode === 'natural' || setting('variationSamples', 'on') === 'on');
+  const strength = id => variable ? mode === 'natural' ? 1 : Number(setting(id, '1')) : 0;
+  const tilt = strength('variationTilt') * .035;
+  const baselineShift = strength('variationBaseline') * size * .055;
+  const sizeShift = strength('variationSize') * .045;
+  const spacingShift = strength('variationSpacing') * size * .025;
+  const inkShift = strength('variationInk') * .065;
+  const occurrences = new Map();
+  let position = 0;
+
   function metrics(character) {
-    const glyph = samples.get(character);
-    if (!glyph) {
-      return {width: (Math.max(size * .25, ctx.measureText(character).width) + size * .045) * (character.trim() ? 1 : wordSpacing)};
+    const place = position++;
+    const primary = samples.get(character);
+    if (!primary) {
+      const width = (Math.max(size * .25, ctx.measureText(character).width) + size * .045);
+      return {width: character.trim() ? width : width * wordSpacing + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)};
     }
-    const height = glyph.image.height * sampleScale;
-    const width = glyph.image.width * sampleScale;
-    return {glyph: evenInk(glyph.image, inkHex), baseline: glyph.baseline * sampleScale, height, drawWidth: width, width: width + size * .07};
+    let glyph = primary;
+    if (alternateSamples && primary.variants?.length) {
+      const count = occurrences.get(character) ?? 0;
+      const match = count % (primary.variants.length + 1);
+      glyph = match ? primary.variants[match - 1] : primary;
+      occurrences.set(character, count + 1);
+    }
+    const scale = sampleScale * (1 + (sizeShift ? sizeShift * variationValue(place, character, 13) : 0));
+    const drawWidth = glyph.image.width * scale;
+    return {
+      glyph: evenInk(glyph.image, inkHex),
+      baseline: glyph.baseline * scale + (baselineShift ? baselineShift * variationValue(place, character, 29) : 0),
+      height: glyph.image.height * scale,
+      drawWidth,
+      width: Math.max(1, drawWidth + size * .07 + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)),
+      angle: tilt ? tilt * variationValue(place, character, 37) : 0,
+      opacity: inkShift ? 1 - inkShift * (variationValue(place, character, 53) + 1) / 2 : 1,
+    };
+  }
+
+  function paintGlyph(letter) {
+    if (!letter.angle && letter.opacity === 1) {
+      ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(letter.angle);
+    ctx.globalAlpha = letter.opacity;
+    ctx.drawImage(letter.glyph, 0, -letter.baseline, letter.drawWidth, letter.height);
+    ctx.restore();
   }
 
   newPage();
@@ -1347,7 +1458,7 @@ function render(demo) {
       if (x + letter.width > limit) nextLine();
       if (pageLimitReached) break renderText;
       if (letter.glyph) {
-        ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
+        paintGlyph(letter);
       } else if (letter.character.trim()) {
         missing.add(letter.character);
         ctx.fillText(letter.character, x, y);
@@ -1497,22 +1608,57 @@ const defaultFields = [
   ['lineSpacing', 'Entre linhas'],
   ['letterSpacing', 'Entre letras'],
 ];
-const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', 'pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing'];
+const newSheetDefaults = {
+  pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto',
+  variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
+  variationSize:'1', variationSpacing:'1', variationInk:'1',
+};
+const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', ...Object.keys(newSheetDefaults)];
+const variationDetails = {
+  uniform: 'Usa a amostra principal de cada caractere, com tamanho e tinta constantes.',
+  natural: 'Alterna os recortes e aplica variações sutis de traço e espaçamento.',
+  custom: 'Escolha quais variações aparecem no documento.',
+};
+
+function updateVariationControls() {
+  const mode = byId('variationMode').value;
+  byId('customVariations').hidden = mode !== 'custom';
+  byId('variationHint').textContent = variationDetails[mode];
+}
+
+for (const id of Object.keys(newSheetDefaults).filter(key => key.startsWith('variation'))) {
+  byId(id).addEventListener('change', () => {
+    updateVariationControls();
+    scheduleRender();
+  });
+}
+updateVariationControls();
 const historyStatus = byId('historyStatus');
 
+function saveGlyph({image, baseline}) {
+  return {baseline, png: glyphPNG(image)};
+}
+
 function captureFont() {
-  return [...glyphs].map(([character, {image, baseline}]) =>
-    ({character, baseline, png: image.toDataURL()}));
+  return [...glyphs].map(([character, glyph]) => ({
+    character, ...saveGlyph(glyph),
+    ...(glyph.variants?.length ? {variants: glyph.variants.map(saveGlyph)} : {}),
+  }));
+}
+
+async function decodeGlyph({baseline, png}) {
+  const source = new Image();
+  source.src = png;
+  await source.decode();
+  const image = canvas(source.naturalWidth, source.naturalHeight);
+  image.getContext('2d').drawImage(source, 0, 0);
+  return {image, baseline};
 }
 
 function restoreFont(samples) {
-  return Promise.all(samples.map(async ({character, baseline, png}) => {
-    const source = new Image();
-    source.src = png;
-    await source.decode();
-    const image = canvas(source.naturalWidth, source.naturalHeight);
-    image.getContext('2d').drawImage(source, 0, 0);
-    return [character, {image, baseline}];
+  return Promise.all(samples.map(async sample => {
+    const [primary, ...variants] = await Promise.all([sample, ...(sample.variants ?? []).slice(0, glyphSampleLimit - 1)].map(decodeGlyph));
+    return [sample.character, {...primary, variants}];
   }));
 }
 
@@ -1520,13 +1666,12 @@ function applySettings(settings, restoreLegacyPageSettings = false) {
   for (const id of sheetFields) {
     const select = byId(id);
     if ([...select.options].some(option => option.value === settings[id])) select.value = settings[id];
-    else if (restoreLegacyPageSettings && ['pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing'].includes(id)) {
-      select.value = {pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto'}[id];
-    }
+    else if (restoreLegacyPageSettings && Object.hasOwn(newSheetDefaults, id)) select.value = newSheetDefaults[id];
   }
   if (!settings.paper && settings.pageModel && pageModels[settings.pageModel]) {
     byId('paper').value = pageModels[settings.pageModel].ruling;
   }
+  updateVariationControls();
 }
 
 try {

@@ -11,7 +11,7 @@
     for (const input of byId('sampleGrid').querySelectorAll('input:checked')) {
       const card = input.closest('.sample-card');
       const label = validLetter(card.querySelector('.sample-letter').value);
-      if (label && !samples.has(label)) samples.set(label, reviewedGlyph(card));
+      if (label) samples.set(label, combineGlyphSamples(samples.get(label), reviewedGlyph(card)));
     }
     if (!samples.size && glyphs.size) {
       for (const [character, glyph] of glyphs) samples.set(character, glyph);
@@ -21,7 +21,7 @@
     missing.textContent = unavailable.length
       ? `Sem amostra nesta frase: ${unavailable.join(' ')}. A prévia usa a fonte de apoio.`
       : 'Todas as letras desta frase têm amostra.';
-    render({target: preview, text: phrase.value, samples});
+    render({target: preview, text: phrase.value, samples, demoVariation: 'natural'});
   }
 
   function schedulePhrase() {

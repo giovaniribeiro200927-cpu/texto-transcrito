@@ -83,3 +83,13 @@ O IndexedDB `traco-projects` passa para a versão 2 e recebe uma coleção de ca
 A exportação completa usa o renderizador do editor para imprimir as folhas na ordem das divisórias, com o tamanho e a orientação de cada projeto. A capa organiza a biblioteca. A exportação de um caderno inclui até 60 folhas de conteúdo. Para exportar uma só página ou documento, abra-o no editor e use os controles de PNG ou PDF.
 
 `tests/notebooks-smoke.cjs` verifica a abertura de projetos da versão 1 do armazenamento, categorias, capas, divisórias, ordem, favoritos, busca, persistência, duplicação independente, exclusão com preservação de documentos e PDF multipágina. Execute com Playwright instalado e `TRACO_CHROMIUM` apontando para Chromium, se necessário.
+
+## Caligrafia dinâmica
+
+A revisão aceita até quatro amostras por caractere. O OCR sugere recortes adicionais quando há ocorrências legíveis e deixa as alternativas desmarcadas para revisão. O recorte manual permite registrar ocorrências diferentes da mesma letra. Ao manter uma fonte ativa, é possível acrescentar alternativas a caracteres que já têm amostra. A prévia da fonte permite promover uma alternativa a amostra principal ou remover um recorte redundante.
+
+O modo Uniforme usa a amostra principal. O modo Natural alterna as amostras disponíveis e varia discretamente inclinação, altura na linha, tamanho, espaçamento e intensidade. O modo Personalizado permite ajustar essas opções separadamente. Letras sem amostra continuam com a fonte de apoio. A alternância e os ajustes dependem do texto, da ordem das amostras e das configurações do documento. O mesmo estado é reproduzível ao reabrir ou exportar, sem sorteio a cada renderização.
+
+As alternativas são um campo opcional nas amostras salvas. Fontes e projetos antigos continuam legíveis, com o modo Uniforme por padrão. Projetos, versões, histórico e cadernos preservam as amostras associadas. A caligrafia dinâmica não liga traços entre letras. O OCR pode oferecer poucas alternativas quando as letras estão unidas ou com baixa nitidez.
+
+O teste `tests/variations-smoke.cjs` cria dois recortes para a mesma letra, verifica os modos e a promoção da amostra principal, reabre o projeto e compara o PNG com a prévia.
