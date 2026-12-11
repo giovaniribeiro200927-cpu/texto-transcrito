@@ -355,8 +355,7 @@ byId('copyTranscription').onclick = () => {
   const transcription = byId('transcription').value;
   const draft = byId('draft');
   if (!transcription.trim()) return;
-  // O texto de exemplo pode ser substituído. Um documento editado recebe a leitura ao final.
-  const previous = draft.value && draft.value !== draft.defaultValue ? draft.value + '\n\n' : '';
+  const previous = draft.value ? draft.value + '\n\n' : '';
   draft.value = (previous + transcription).slice(0, draft.maxLength);
   updateCharCount();
   render();
@@ -385,11 +384,6 @@ byId('applySamples').onclick = () => {
   if (reading) {
     request++;
     stopReading();
-  }
-  const draft = byId('draft');
-  if (recognition.length && draft.value === draft.defaultValue) {
-    draft.value = byId('transcription').value.slice(0, draft.maxLength);
-    updateCharCount();
   }
   activateGlyphs([...selected]);
   clearManuscriptReview();
