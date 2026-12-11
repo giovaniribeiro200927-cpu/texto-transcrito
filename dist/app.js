@@ -34,6 +34,9 @@ showStudioRoute();
 byId('inicio').addEventListener('click', event => {
   const link = event.target.closest('a');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const replacement = link.id === 'replaceEntry';
+  byId('replacementHint').hidden = !replacement;
+  if (replacement) byId('replacementPanel').open = true;
   const sourceMode = byId('sourceMode');
   if (link.dataset.lobbySource && sourceMode.value !== link.dataset.lobbySource) {
     sourceMode.value = link.dataset.lobbySource;
@@ -496,10 +499,23 @@ function rotatePhoto(source, angle) {
   return target;
 }
 
-function readManuscript(image, current) {
+function photoCanvas(image) {
   const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
   const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
   source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
+  return source;
+}
+
+function textFromRecognition(lines) {
+  return lines.map(parts => parts.map(part => part.tokens.map(token => token.letter).join('')).join(' ')).join('\n');
+}
+
+function handwritingReader() {
+  return new Worker(new URL('handwriting-worker.js?v=5', document.baseURI), {type: 'module'});
+}
+
+function readManuscript(image, current) {
+  const source = photoCanvas(image);
   const page = handwriting.prepare(source);
   manuscriptPage = page;
   manuscriptImage = source;
@@ -518,7 +534,7 @@ function readManuscript(image, current) {
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
   try {
-    reader ??= new Worker(new URL('handwriting-worker.js?v=5', document.baseURI), {type: 'module'});
+    reader ??= handwritingReader();
     reader.onerror = failed;
     reader.onmessageerror = failed;
     reader.onmessage = ({data}) => {
@@ -550,9 +566,7 @@ function readManuscript(image, current) {
           return;
         }
         byId('automaticReview').hidden = false;
-        byId('transcription').value = recognition.map(parts => parts
-          .map(part => part.tokens.map(token => token.letter).join(''))
-          .join(' ')).join('\n');
+        byId('transcription').value = textFromRecognition(recognition);
         const uncertain = recognition.flat().reduce((sum, part) =>
           sum + part.tokens.filter(token => token.uncertain).length, 0);
         const letters = recognition.flatMap(line => line.flatMap(part => part.tokens))
@@ -832,6 +846,7 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   });
   byId('keepSamplesOption').hidden = false;
   byId('saveFontForm').hidden = false;
+  byId('replacementPanel').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
   markStudioSection();
 
@@ -1143,6 +1158,77 @@ byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
 byId('lineSpacing').onchange = scheduleRender;
 byId('letterSpacing').onchange = scheduleRender;
+
+let replacementRequest = 0;
+let replacementReader;
+const replacementStatus = byId('replacementStatus');
+const replacementText = byId('replacementText');
+
+byId('replacementFile').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  const current = ++replacementRequest;
+  replacementReader?.terminate();
+  replacementReader = undefined;
+  byId('replacementReview').hidden = true;
+  replacementText.value = '';
+  replacementStatus.textContent = 'Lendo a folha no seu aparelho…';
+
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (current !== replacementRequest) return;
+    const source = photoCanvas(image);
+    const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
+    const worker = handwritingReader();
+    replacementReader = worker;
+    const fail = message => {
+      worker.terminate();
+      if (current === replacementRequest) {
+        replacementReader = undefined;
+        replacementStatus.textContent = message;
+      }
+    };
+    worker.onerror = worker.onmessageerror = () => fail('A leitura falhou. Confira a conexão ou tente outra imagem.');
+    worker.onmessage = ({data}) => {
+      if (current !== replacementRequest) return;
+      if (data.failed) fail('A leitura falhou. Confira a conexão ou tente outra imagem.');
+      else if (data.tooMany) fail('A folha tem muitas regiões de texto. Tente enviar um recorte.');
+      else if (data.progress) replacementStatus.textContent = `Lendo linha ${data.progress} de ${data.total}…`;
+      else if (data.recognition) {
+        worker.terminate();
+        replacementReader = undefined;
+        replacementText.value = textFromRecognition(data.recognition).slice(0, replacementText.maxLength);
+        byId('replacementReview').hidden = !replacementText.value.trim();
+        replacementStatus.textContent = replacementText.value.trim()
+          ? 'Confira o texto reconhecido antes de aplicá-lo.'
+          : 'Nenhum texto legível encontrado. Tente uma foto mais nítida.';
+      }
+    };
+    worker.postMessage({photo: {width: photo.width, height: photo.height, data: photo.data}}, [photo.data.buffer]);
+  } catch {
+    if (current === replacementRequest) {
+      replacementReader?.terminate();
+      replacementReader = undefined;
+      replacementStatus.textContent = 'Não consegui abrir a imagem. Tente um arquivo JPEG ou PNG.';
+    }
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+
+byId('useReplacementText').onclick = () => {
+  if (!replacementText.value.trim()) return;
+  const draft = byId('draft');
+  if (draft.value.trim() && !window.confirm('Substituir o texto atual do editor pelo texto desta folha?')) return;
+  draft.value = replacementText.value.slice(0, draft.maxLength);
+  updateCharCount();
+  render();
+  draft.focus();
+};
 
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick = () => {
