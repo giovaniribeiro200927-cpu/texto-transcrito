@@ -1252,7 +1252,7 @@ function render(demo) {
   let pageLimitReached = false;
 
   function newPage() {
-    if (!demo && pages.children.length >= 60) {
+    if ((!demo || demo.maxPages !== undefined) && pages.children.length >= (demo?.maxPages ?? 60)) {
       pageLimitReached = true;
       return;
     }
@@ -1356,7 +1356,7 @@ function render(demo) {
     }
   }
 
-  if (demo) return;
+  if (demo) return !pageLimitReached;
   const count = pages.children.length;
   byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
   byId('pageRenderStatus').textContent = pageLimitReached

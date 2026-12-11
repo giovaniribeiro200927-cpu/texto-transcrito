@@ -9,15 +9,17 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=5">
+  <link rel="stylesheet" href="studio.css?v=6">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
   <script src="grid-detection.js?v=1" defer></script>
-  <script src="app.js?v=22" defer></script>
+  <script src="app.js?v=23" defer></script>
   <script src="calibration.js?v=1" defer></script>
   <script src="paper-library.js?v=1" defer></script>
-  <script src="studio.js?v=4" defer></script>
+  <script src="project-storage.js?v=1" defer></script>
+  <script src="studio.js?v=5" defer></script>
+  <script src="notebooks.js?v=1" defer></script>
 </head>
 <body>
 
@@ -94,7 +96,7 @@
   <nav id="studioNav" aria-label="Navegação do Studio">
     <a class="button primary" href="#novo">Novo projeto</a>
     <a href="#studio">Visão geral</a><a href="#projetos">Meus projetos</a><a href="#fontes">Minhas caligrafias</a>
-    <a href="#digitalizar">Digitalizar</a><a href="#biblioteca">Biblioteca de modelos</a><a href="#cadernos">Modelos de caderno</a>
+    <a href="#digitalizar">Digitalizar</a><a href="#biblioteca">Biblioteca de modelos</a><a href="#cadernos">Cadernos digitais</a>
     <a href="#historico">Histórico</a><a href="#configuracoes">Configurações</a><a href="#ajuda">Ajuda</a>
   </nav>
   <main class="shell" id="estudio" tabindex="-1">
@@ -124,6 +126,36 @@
     <section id="studioHelp" class="studio-panel" aria-labelledby="helpTitle" hidden>
       <h2 id="helpTitle">Ajuda</h2><p>Crie uma caligrafia a partir de uma foto ou carregue uma fonte salva. Depois, escreva e confira o resultado na prévia.</p><a href="#perguntas">Perguntas frequentes</a>
     </section>
+  <section id="notebookPanel" class="studio-panel" aria-labelledby="notebookTitle" hidden>
+    <div class="notebook-heading">
+      <div><h1 id="notebookTitle">Cadernos digitais</h1><p class="note">Organize seus documentos em capas, divisórias e páginas.</p></div>
+      <button type="button" class="primary" id="newNotebook">Criar caderno</button>
+    </div>
+    <div class="notebook-filters">
+      <label for="notebookSearch">Buscar títulos ou conteúdo<input type="search" id="notebookSearch" placeholder="Ex.: matemática"></label>
+      <label for="notebookCategoryFilter">Categoria<select id="notebookCategoryFilter"><option value="">Todas</option></select></label>
+    </div>
+    <p class="note" id="notebookStatus" role="status"></p>
+    <div id="notebookList"></div>
+    <section id="openNotebook" aria-labelledby="openNotebookTitle" hidden>
+      <div class="notebook-heading">
+        <div><h2 id="openNotebookTitle"></h2><p class="note" id="openNotebookCategory"></p></div>
+        <button type="button" id="closeNotebook">Voltar aos cadernos</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="editNotebook">Editar capa e categoria</button>
+        <button type="button" id="duplicateNotebook">Duplicar caderno</button>
+        <button type="button" id="printNotebook">Salvar caderno em PDF</button>
+        <button type="button" id="deleteNotebook">Excluir caderno</button>
+      </div>
+      <form id="addDivision" class="actions">
+        <label for="divisionName">Nova divisória<input type="text" id="divisionName" maxlength="50" required></label>
+        <button type="submit">Adicionar divisória</button>
+      </form>
+      <label class="check-option"><input type="checkbox" id="notebookFavorites"> Mostrar páginas favoritas</label>
+      <div id="notebookDivisions"></div>
+    </section>
+  </section>
   <section id="studioGallery" class="lobby" aria-labelledby="intro-title">
     <div class="lobby-heading">
       <h2 id="intro-title">Biblioteca de modelos</h2>
@@ -216,7 +248,7 @@
     <div class="editor-bar" aria-label="Projeto atual">
       <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
       <p id="projectStatus" class="note" role="status"></p>
-      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
+      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#cadernos">Cadernos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
       <div class="actions editor-tools" data-requires-handwriting hidden>
         <button type="button" id="undoText" disabled>Desfazer texto</button>
         <button type="button" id="redoText" disabled>Refazer texto</button>
@@ -620,6 +652,25 @@
     </div>
   </div>
 </dialog>
+<dialog id="notebookDialog" aria-labelledby="notebookDialogTitle">
+  <div class="paper-dialog-header">
+    <h2 id="notebookDialogTitle">Criar caderno</h2>
+    <button type="button" id="closeNotebookDialog">Fechar</button>
+  </div>
+  <form id="notebookForm">
+    <label for="notebookName">Título<input type="text" id="notebookName" maxlength="60" required></label>
+    <label for="notebookCategory">Categoria<input type="text" id="notebookCategory" maxlength="40" placeholder="Ex.: Escola"></label>
+    <label for="notebookCover">Capa
+      <select id="notebookCover">
+        <option value="navy">Azul noite</option><option value="indigo">Índigo</option>
+        <option value="forest">Verde floresta</option><option value="clay">Terracota</option>
+      </select>
+    </label>
+    <p class="note" id="notebookFormStatus" role="status"></p>
+    <button type="submit" class="primary">Salvar caderno</button>
+  </form>
+</dialog>
+<div id="notebookPrint" hidden></div>
 <div id="calibrationPrint" hidden></div>
 </body>
 </html>

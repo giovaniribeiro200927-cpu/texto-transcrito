@@ -73,3 +73,13 @@ Os cartões da biblioteca exibem miniaturas geradas pelo mesmo Canvas do editor,
 Favoritos e modelos próprios ficam em `traco.paper-library.v1`. O formato JSON v1 da biblioteca permite importar e exportar configurações de papel entre navegadores. O arquivo transporta apenas nome e ajustes de papel, sem texto, imagens ou caligrafias. A importação valida o formato, o tamanho do arquivo e os valores das configurações. Papéis baseados em imagens ou PDF seguem no plano para outra entrega.
 
 O teste de integração cobre favoritos após recarregar, criação e edição com prévia, aplicação ao editor, exportação, reimportação, rejeição de configuração inválida e exclusão com confirmação. A biblioteca usa os formatos de página que o editor já oferece.
+
+## Cadernos digitais
+
+A rota `#cadernos` oferece biblioteca com título, categoria e quatro capas. Dentro de um caderno, divisórias agrupam páginas. Páginas podem ser criadas no editor, adicionadas de Meus projetos, reordenadas, movidas entre divisórias e marcadas como favoritas. A busca usa títulos, categorias, divisórias e conteúdo dos documentos no navegador.
+
+O IndexedDB `traco-projects` passa para a versão 2 e recebe uma coleção de cadernos. Os registros anteriores de projetos continuam na coleção original. Uma página referencia um documento do editor, que mantém texto, amostras e histórico próprios. Duplicar um caderno copia seus documentos em uma transação única. Remover páginas ou excluir o caderno preserva os documentos correspondentes em Meus projetos.
+
+A exportação completa usa o renderizador do editor para imprimir as folhas na ordem das divisórias, com o tamanho e a orientação de cada projeto. A capa organiza a biblioteca. A exportação de um caderno inclui até 60 folhas de conteúdo. Para exportar uma só página ou documento, abra-o no editor e use os controles de PNG ou PDF.
+
+`tests/notebooks-smoke.cjs` verifica a abertura de projetos da versão 1 do armazenamento, categorias, capas, divisórias, ordem, favoritos, busca, persistência, duplicação independente, exclusão com preservação de documentos e PDF multipágina. Execute com Playwright instalado e `TRACO_CHROMIUM` apontando para Chromium, se necessário.

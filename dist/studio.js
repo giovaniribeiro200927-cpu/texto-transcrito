@@ -1,4 +1,4 @@
-(() => {
+const studioProjects = (() => {
   const root = document.documentElement;
   const themeButtons = document.querySelectorAll('.theme-toggle');
   const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -86,7 +86,7 @@
     projetos: ['projectPanel'],
     fontes: ['fontOverview'],
     biblioteca: ['studioGallery'],
-    cadernos: ['studioGallery'],
+    cadernos: ['notebookPanel'],
     historico: ['studioGallery'],
     configuracoes: ['studioGallery'],
     ajuda: ['studioHelp'],
@@ -110,23 +110,14 @@
   let versions = [];
   let pendingWrite = Promise.resolve();
 
-  async function projects(mode, action) {
-    const db = await new Promise((resolve, reject) => {
-      const open = indexedDB.open('traco-projects', 1);
-      open.onupgradeneeded = () => open.result.createObjectStore('projects', {keyPath: 'id'});
-      open.onsuccess = () => resolve(open.result);
-      open.onerror = () => reject(open.error);
-    });
-    try {
-      return await new Promise((resolve, reject) => {
-        const transaction = db.transaction('projects', mode);
-        const result = action(transaction.objectStore('projects'));
-        transaction.oncomplete = () => resolve(result.result);
-        transaction.onabort = transaction.onerror = () => reject(transaction.error);
-      });
-    } finally {
-      db.close();
-    }
+  function projects(mode, action) {
+    return studioTransaction(['projects'], mode, stores => action(stores.projects));
+  }
+
+  async function flushProject() {
+    if (saveTimer && !await saveProject()) return false;
+    await pendingWrite;
+    return true;
   }
 
   function projectSnapshot() {
@@ -327,7 +318,6 @@
 
   function routeStudio() {
     const route = location.hash.slice(1);
-    const previousRoute = lastRoute;
     const active = locationPanels[route];
     const landing = !active;
     byId('landing').hidden = !landing;
@@ -370,12 +360,6 @@
       void showHistory();
     } else {
       byId('historyPanel').open = false;
-    }
-    if (['studio', 'biblioteca', 'cadernos'].includes(route)) {
-      byId('intro-title').textContent = route === 'cadernos' ? 'Modelos de caderno' : 'Biblioteca de modelos';
-      if (route === 'cadernos' || previousRoute === 'cadernos') {
-        document.querySelector(route === 'cadernos' ? '[data-category="paper"]' : '[data-category="all"]').click();
-      }
     }
     byId('workspace').dataset.editorMode = route;
     for (const link of byId('mobileEditorNav').querySelectorAll('a')) {
@@ -540,4 +524,5 @@
   window.addEventListener('hashchange', routeStudio);
   refreshVersions();
   routeStudio();
+  return {openProject, projectSnapshot, flushProject};
 })();
