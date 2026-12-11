@@ -359,6 +359,8 @@
     byId('studioGallery').querySelector('.lobby-heading').hidden = galleryOnly;
     byId('studioGallery').querySelector('.lobby-gallery > h2').hidden = galleryOnly;
     byId('lobbyOptions').hidden = galleryOnly;
+    byId('paperLibraryActions').hidden = galleryOnly;
+    byId('paperLibraryStatus').hidden = galleryOnly;
     byId('lobbyEmpty').classList.toggle('hide-gallery-status', galleryOnly);
     byId('settingsPanel').hidden = route !== 'configuracoes';
     byId('historyPanel').hidden = route !== 'historico';
@@ -521,6 +523,9 @@
     byId(event.currentTarget.hash.slice(1)).focus();
   });
   document.addEventListener('traco:draft', queueSave);
+  document.addEventListener('traco:paper-model', () => {
+    if (projectId || projectName.value.trim() || editor.value.trim()) queueSave();
+  });
   document.addEventListener('traco:history-open', () => {
     if (saveTimer) void saveProject();
     generation++;

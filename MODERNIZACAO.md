@@ -65,3 +65,11 @@ O editor permite margens de 10, 15, 20 ou 25 mm ou as margens do modelo, orienta
 Cada projeto pode guardar até dez versões locais. Guardar uma versão cria uma cópia de texto, configurações e amostras. Restaurar uma versão guarda o estado imediatamente anterior no histórico. Os dados existentes continuam legíveis e passam a ter histórico quando o usuário guarda a primeira versão.
 
 Os testes de integração incluem uma folha de calibração gerada pelo Studio, sua rotação, uma imagem sem grade, exportação de PNG da segunda página, persistência de orientação e margem e restauração de versões. A detecção ainda precisa de mais validação com fotos reais de folhas amassadas, parcialmente cortadas ou com iluminação irregular.
+
+### Biblioteca de papel
+
+Os cartões da biblioteca exibem miniaturas geradas pelo mesmo Canvas do editor, além de descrição, favoritos e prévia ampliada. Há presets de relatório, grade milimetrada e planejamento em paisagem. Os modelos personalizados combinam os tamanhos disponíveis com tipo, orientação, margens, cor do papel, cor da pauta e espaçamento das linhas ou da grade. Ao aplicar um modelo, o editor copia suas configurações. Editar ou excluir o modelo depois preserva os documentos que já o usaram.
+
+Favoritos e modelos próprios ficam em `traco.paper-library.v1`. O formato JSON v1 da biblioteca permite importar e exportar configurações de papel entre navegadores. O arquivo transporta apenas nome e ajustes de papel, sem texto, imagens ou caligrafias. A importação valida o formato, o tamanho do arquivo e os valores das configurações. Papéis baseados em imagens ou PDF seguem no plano para outra entrega.
+
+O teste de integração cobre favoritos após recarregar, criação e edição com prévia, aplicação ao editor, exportação, reimportação, rejeição de configuração inválida e exclusão com confirmação. A biblioteca usa os formatos de página que o editor já oferece.

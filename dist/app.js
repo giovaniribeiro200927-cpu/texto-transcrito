@@ -24,36 +24,8 @@ document.addEventListener('click', event => {
   }
 });
 
-const lobbySearch = byId('lobbySearch');
-const lobbyFilters = document.querySelectorAll('.lobby-filters button');
-const lobbyCards = document.querySelectorAll('#lobbyOptions .lobby-option');
-let lobbyCategory = 'all';
-
 function searchKey(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
-}
-
-function filterLobby() {
-  const terms = searchKey(lobbySearch.value).trim().split(/\s+/u);
-  let matches = 0;
-  for (const card of lobbyCards) {
-    const label = searchKey(card.querySelector('strong').textContent);
-    const searchable = label + (card.dataset.pattern === 'lined' ? ' pautado pauta' : '');
-    const inCategory = lobbyCategory === 'all' || lobbyCategory === card.dataset.kind;
-    card.hidden = !inCategory || !terms.every(term => searchable.includes(term));
-    if (!card.hidden) matches++;
-  }
-  byId('lobbyEmpty').hidden = matches !== 0;
-  byId('lobbyOptions').scrollLeft = 0;
-}
-
-lobbySearch.addEventListener('input', filterLobby);
-for (const button of lobbyFilters) {
-  button.addEventListener('click', () => {
-    lobbyCategory = button.dataset.category;
-    for (const option of lobbyFilters) option.setAttribute('aria-pressed', String(option === button));
-    filterLobby();
-  });
 }
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -1235,29 +1207,32 @@ function render(demo) {
   const samples = demo?.samples ?? glyphs;
   pages.replaceChildren();
 
-  const size       = demo ? 25 : Number(byId('size').value);
-  const paperStyle = demo ? 'lined' : byId('paper').value;
-  const model = demo ? {width: 90, height: 62, margin: 7} : pageModels[byId('pageModel').value] ?? pageModels.a4;
-  const landscape = !demo && byId('pageOrientation').value === 'landscape';
+  const previewSettings = demo?.paperSettings;
+  const setting = (name, fallback) => previewSettings?.[name] ?? (demo ? fallback : byId(name).value);
+  const size = Number(setting('size', '25'));
+  const paperStyle = setting('paper', 'lined');
+  const model = demo && !previewSettings ? {width: 90, height: 62, margin: 7}
+    : pageModels[setting('pageModel', 'a4')] ?? pageModels.a4;
+  const landscape = setting('pageOrientation', 'portrait') === 'landscape';
   const width = landscape ? model.height : model.width;
   const height = landscape ? model.width : model.height;
   if (!demo) byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
   pages.style.setProperty('--print-width', `${width}mm`);
   pages.style.setProperty('--print-height', `${height}mm`);
-  const inkKey = demo ? 'navy' : byId('inkColor').value;
-  const paperKey = demo ? 'cream' : byId('paperColor').value;
-
-  const bgColor    = paperColors[paperKey]  ?? '#fffefa';
-  const rulerColor = lineColors[paperKey]   ?? '#dee4ef';
-  const inkHex     = inkColors[inkKey]      ?? inkColors.navy;
-  const inkCSS     = `rgb(${inkHex.join(',')})`;
-
-  const line       = size * (demo ? 1.38 : Number(byId('lineSpacing').value));
-  const letterGap  = size * (demo ? 0 : Number(byId('letterSpacing').value));
+  const inkKey = setting('inkColor', 'navy');
+  const paperKey = setting('paperColor', 'cream');
+  const bgColor = paperColors[paperKey] ?? '#fffefa';
+  const rulingColors = {slate: '#9aa6b6', blue: '#8bb2df', rose: '#d09aaa', green: '#8ebca5'};
+  const rulerColor = rulingColors[setting('rulingColor', 'auto')] ?? lineColors[paperKey] ?? '#dee4ef';
+  const inkHex = inkColors[inkKey] ?? inkColors.navy;
+  const inkCSS = `rgb(${inkHex.join(',')})`;
+  const guideGap = Number(setting('rulingSpacing', 'auto')) * 96 / 25.4;
+  const line = (paperStyle === 'lined' && guideGap >= 18 && guideGap) || size * Number(setting('lineSpacing', '1.38'));
+  const letterGap = size * Number(setting('letterSpacing', '0'));
   const missing    = new Set();
-  const marginSetting = demo ? 'model' : byId('pageMargin').value;
+  const marginSetting = setting('pageMargin', 'model');
   const margin = Math.round((marginSetting === 'model' ? model.margin : Number(marginSetting)) * 96 / 25.4);
-  const wordSpacing = demo ? 1 : Number(byId('wordSpacing').value);
+  const wordSpacing = Number(setting('wordSpacing', '1'));
   const pageWidth  = Math.round(width * 96 / 25.4);
   const pageHeight = Math.round(height * 96 / 25.4);
   const limit      = pageWidth - margin;
@@ -1272,7 +1247,8 @@ function render(demo) {
   const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
   const explicitLines = draft.split(/[\n↡]/u).length;
   const manyBreaks = (draft.match(/↡/gu)?.length ?? 0) >= 8;
-  const resolution = explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
+  const resolution = demo?.paperThumbnail ? .3
+    : previewSettings || explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
   let pageLimitReached = false;
 
   function newPage() {
@@ -1280,7 +1256,7 @@ function render(demo) {
       pageLimitReached = true;
       return;
     }
-    const page = canvas(pageWidth * resolution, pageHeight * resolution);
+    const page = canvas(Math.round(pageWidth * resolution), Math.round(pageHeight * resolution));
     page.className = 'page';
     page.setAttribute('aria-label', `Página ${pages.children.length + 1}`);
     pages.append(page);
@@ -1300,18 +1276,23 @@ function render(demo) {
       }
     } else if (paperStyle === 'grid') {
       ctx.strokeStyle = rulerColor;
-      ctx.lineWidth   = 0.6;
-      const step = size * 0.95;
-      for (let gx = margin; gx <= limit; gx += step) {
-        ctx.beginPath(); ctx.moveTo(gx, margin); ctx.lineTo(gx, pageHeight - margin); ctx.stroke();
+      const step = guideGap || size * 0.95;
+      const millimeterGrid = setting('rulingSpacing', 'auto') === '1';
+      for (let column = 0; margin + column * step <= limit; column++) {
+        const xGrid = margin + column * step;
+        ctx.lineWidth = millimeterGrid && column % 10 !== 0 ? .32 : .6;
+        ctx.beginPath(); ctx.moveTo(xGrid, margin); ctx.lineTo(xGrid, pageHeight - margin); ctx.stroke();
       }
-      for (let gy = margin; gy <= pageHeight - margin; gy += step) {
-        ctx.beginPath(); ctx.moveTo(margin, gy); ctx.lineTo(limit, gy); ctx.stroke();
+      for (let row = 0; margin + row * step <= pageHeight - margin; row++) {
+        const yGrid = margin + row * step;
+        ctx.lineWidth = millimeterGrid && row % 10 !== 0 ? .32 : .6;
+        ctx.beginPath(); ctx.moveTo(margin, yGrid); ctx.lineTo(limit, yGrid); ctx.stroke();
       }
     } else if (paperStyle === 'dots') {
       ctx.fillStyle = rulerColor;
-      for (let gy = margin; gy <= pageHeight - margin; gy += 19) {
-        for (let gx = margin; gx <= limit; gx += 19) {
+      const step = guideGap || 19;
+      for (let gy = margin; gy <= pageHeight - margin; gy += step) {
+        for (let gx = margin; gx <= limit; gx += step) {
           ctx.fillRect(gx, gy, 1.5, 1.5);
         }
       }
@@ -1433,7 +1414,7 @@ byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
 byId('lineSpacing').onchange = scheduleRender;
 byId('letterSpacing').onchange = scheduleRender;
-for (const id of ['pageMargin', 'pageOrientation', 'wordSpacing']) byId(id).onchange = scheduleRender;
+for (const id of ['pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing']) byId(id).onchange = scheduleRender;
 
 let replacementRequest = 0;
 let replacementReader;
@@ -1516,7 +1497,7 @@ const defaultFields = [
   ['lineSpacing', 'Entre linhas'],
   ['letterSpacing', 'Entre letras'],
 ];
-const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', 'pageMargin', 'pageOrientation', 'wordSpacing'];
+const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', 'pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing'];
 const historyStatus = byId('historyStatus');
 
 function captureFont() {
@@ -1539,8 +1520,8 @@ function applySettings(settings, restoreLegacyPageSettings = false) {
   for (const id of sheetFields) {
     const select = byId(id);
     if ([...select.options].some(option => option.value === settings[id])) select.value = settings[id];
-    else if (restoreLegacyPageSettings && ['pageMargin', 'pageOrientation', 'wordSpacing'].includes(id)) {
-      select.value = {pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1'}[id];
+    else if (restoreLegacyPageSettings && ['pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing'].includes(id)) {
+      select.value = {pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto'}[id];
     }
   }
   if (!settings.paper && settings.pageModel && pageModels[settings.pageModel]) {

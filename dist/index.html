@@ -9,14 +9,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=4">
+  <link rel="stylesheet" href="studio.css?v=5">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
   <script src="grid-detection.js?v=1" defer></script>
-  <script src="app.js?v=21" defer></script>
+  <script src="app.js?v=22" defer></script>
   <script src="calibration.js?v=1" defer></script>
-  <script src="studio.js?v=3" defer></script>
+  <script src="paper-library.js?v=1" defer></script>
+  <script src="studio.js?v=4" defer></script>
 </head>
 <body>
 
@@ -133,10 +134,18 @@
       <div class="lobby-filters" role="group" aria-label="Categorias">
         <button type="button" data-category="all" aria-pressed="true">Tudo</button>
         <button type="button" data-category="paper" aria-pressed="false">Papel e caderno</button>
+        <button type="button" data-category="favorites" aria-pressed="false">Favoritos</button>
+        <button type="button" data-category="custom" aria-pressed="false">Personalizados</button>
         <button type="button" data-category="tools" aria-pressed="false">Ferramentas</button>
       </div>
     </div>
     <div class="lobby-gallery">
+      <div class="actions" id="paperLibraryActions">
+        <button type="button" id="newPaperModel" class="primary">Criar modelo de papel</button>
+        <button type="button" id="importPaperModel">Importar modelo JSON</button>
+        <input type="file" id="paperModelFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="note" id="paperLibraryStatus" role="status"></p>
       <h2>Modelos e atalhos</h2>
       <div class="lobby-options" id="lobbyOptions">
         <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="ink" data-lobby-source="manuscript">
@@ -523,6 +532,22 @@
             </select>
           </label>
           <label>
+            <span class="settings-label">Cor das linhas e pontos</span>
+            <select id="rulingColor">
+              <option value="auto">Combinar com o papel</option>
+              <option value="slate">Cinza</option><option value="blue">Azul</option>
+              <option value="rose">Rosa</option><option value="green">Verde</option>
+            </select>
+          </label>
+          <label>
+            <span class="settings-label">Distância da pauta ou grade</span>
+            <select id="rulingSpacing">
+              <option value="auto">Automática</option>
+              <option value="1">1 mm (grade)</option><option value="5">5 mm</option><option value="8">8 mm</option>
+              <option value="10">10 mm</option><option value="12">12 mm</option>
+            </select>
+          </label>
+          <label>
             <span class="settings-label">Cor da folha</span>
             <select id="paperColor">
               <option value="cream">Creme</option>
@@ -570,6 +595,31 @@
 </main>
 
 </div>
+<dialog id="paperModelDialog" aria-labelledby="paperModelTitle">
+  <div class="paper-dialog-header">
+    <h2 id="paperModelTitle">Modelo de papel</h2>
+    <button type="button" id="closePaperModel">Fechar</button>
+  </div>
+  <div class="paper-dialog-body">
+    <div id="paperLargePreview" aria-hidden="true"></div>
+    <div>
+      <p id="paperModelDescription"></p>
+      <form id="paperModelForm" hidden>
+        <label for="paperModelName">Nome do modelo</label>
+        <input type="text" id="paperModelName" maxlength="60" required>
+        <div class="settings" id="paperModelFields"></div>
+        <div class="actions"><button type="submit" class="primary">Salvar modelo</button></div>
+      </form>
+      <div class="actions" id="paperModelOptions">
+        <button type="button" class="primary" id="applyPaperModel">Usar modelo</button>
+        <button type="button" id="editPaperModel">Editar</button>
+        <button type="button" id="exportPaperModel">Exportar JSON</button>
+        <button type="button" id="deletePaperModel">Excluir modelo</button>
+      </div>
+      <p class="note" id="paperModelStatus" role="status"></p>
+    </div>
+  </div>
+</dialog>
 <div id="calibrationPrint" hidden></div>
 </body>
 </html>
