@@ -2,9 +2,18 @@
 const byId = id => document.getElementById(id);
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
-const characters  = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
+const basicTemplate = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
 const columns     = 10;
-const rows        = Math.ceil(characters.length / columns);
+const mathTemplate = Array.from('xyzabcnθπΔαβγλμσωΦΩ∞0123456789+−×÷·=≠≈<>≤≥±√∛∑∏∫∂∈∉∪∩∅ℕℤℚℝℂ→⇒↔()[]{}|,./:^_%°′″⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻₀₁₂₃₄₅₆₇₈₉½⅓⅔¼¾');
+const characters = [...new Set([
+  ...basicTemplate,
+  ...mathTemplate,
+  ...Array.from('ÄËÏÖŸäëïöÿÈÌÒÙèìòùÑñÆæŒœ¡¿«»“”‘’…•§⁄∝≡∠⊥∥∴∃∀¬∧∨⊆⊂∄∋‰ₐₑₒₓ'),
+])];
+
+function selectedTemplate() {
+  return byId('sourceMode').value === 'math' ? mathTemplate : basicTemplate;
+}
 const cellWidth   = 100;
 const cellHeight  = 110;
 const labelHeight = 25;
@@ -87,7 +96,9 @@ function setStepDone(stepId, badgeId) {
 
 // ─── Baixar folha modelo ──────────────────────────────────────────────────────
 byId('template').onclick = () => {
-  const sheet = canvas(1120, 1584);
+  const symbols = selectedTemplate();
+  const rows = Math.ceil(symbols.length / columns);
+  const sheet = canvas(1120, Math.max(1584, 296 + rows * cellHeight));
   const ctx   = sheet.getContext('2d');
 
   // Fundo
@@ -97,7 +108,7 @@ byId('template').onclick = () => {
   // Cabeçalho
   ctx.fillStyle = '#20182d';
   ctx.font = 'bold 48px Georgia';
-  ctx.fillText('Traço • Folha Modelo', 60, 78);
+  ctx.fillText(symbols === mathTemplate ? 'Traço • Folha de matemática' : 'Traço • Folha Modelo', 60, 78);
 
   ctx.fillStyle = '#5830a3';
   ctx.font = 'bold 20px sans-serif';
@@ -128,7 +139,7 @@ byId('template').onclick = () => {
   // Linha de escrita dentro de cada célula
   ctx.strokeStyle = '#d0c8e0';
   ctx.lineWidth   = 0.8;
-  for (let i = 0; i < characters.length; i++) {
+  for (let i = 0; i < symbols.length; i++) {
     const cx = left + (i % columns) * cellWidth;
     const cy = top  + Math.floor(i / columns) * cellHeight;
     const baseline = cy + labelHeight + (cellHeight - labelHeight) * 0.72;
@@ -138,7 +149,7 @@ byId('template').onclick = () => {
   // Rótulos dos caracteres
   ctx.fillStyle = '#5830a3';
   ctx.font      = '15px sans-serif';
-  characters.forEach((ch, i) => {
+  symbols.forEach((ch, i) => {
     const cx = left + (i % columns) * cellWidth;
     const cy = top  + Math.floor(i / columns) * cellHeight;
     ctx.fillText(ch, cx + 7, cy + 18);
@@ -165,7 +176,7 @@ byId('template').onclick = () => {
   });
   ctx.textAlign = 'left';
 
-  download(sheet, 'Traco-Folha-Modelo.png');
+  download(sheet, symbols === mathTemplate ? 'Traco-Folha-Matematica.png' : 'Traco-Folha-Modelo.png');
 };
 
 // ─── Exibir foto com marcadores de canto ─────────────────────────────────────
@@ -641,7 +652,7 @@ function gridProjection([tl, tr, br, bl]) {
   };
 }
 
-function cropGlyph(image, index, project, inkRGB) {
+function cropGlyph(image, index, project, inkRGB, rows) {
   const width = cellWidth - 14;
   const height = cellHeight - labelHeight - 8;
   const left = (index % columns) * cellWidth + 7;
@@ -702,7 +713,7 @@ function cropGlyph(image, index, project, inkRGB) {
 }
 
 // Uma folha pautada comum não tem as divisórias verticais da folha modelo.
-function hasTemplateGrid(image, project) {
+function hasTemplateGrid(image, project, rows) {
   const width = columns * cellWidth;
   const height = rows * cellHeight;
 
@@ -759,13 +770,15 @@ byId('extract').onclick = () => {
     ctx.drawImage(sourceImage, 0, 0, clean.width, clean.height);
     const image = ctx.getImageData(0, 0, clean.width, clean.height);
 
-    if (!hasTemplateGrid(image, project)) {
+    const symbols = selectedTemplate();
+    const rows = Math.ceil(symbols.length / columns);
+    if (!hasTemplateGrid(image, project, rows)) {
       setStatus('Não encontrei a grade da folha modelo. Se a foto for de um caderno, toque em “Ler esta foto como texto manuscrito”.', 'error');
       return;
     }
 
-    const extracted = characters
-      .map((ch, i) => [ch, cropGlyph(image, i, project, ink)])
+    const extracted = symbols
+      .map((ch, i) => [ch, cropGlyph(image, i, project, ink, rows)])
       .filter(([, g]) => g);
 
     if (!extracted.length) {

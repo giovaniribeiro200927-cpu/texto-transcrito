@@ -240,7 +240,7 @@ const handwriting = (() => {
         if (!allowed.includes(crop.letter) || (!crop.corrected && crop.score < .47) || crop.points < 3) continue;
         const width = crop.end - crop.start;
         const height = crop.bottom - crop.top;
-        const alphanumeric = /[\p{L}\p{N}]/u.test(crop.letter);
+        const alphanumeric = /[\p{L}\p{Nd}]/u.test(crop.letter);
         if (width > lineHeight * 1.3 || (alphanumeric && (height < lineHeight * .23 || crop.points < 5))) continue;
         const crossing = crop.cut / lineHeight;
         const suggested = !crop.corrected && (
