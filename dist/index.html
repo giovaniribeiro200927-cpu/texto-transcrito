@@ -10,8 +10,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=6">
   <style id="printPageFormat"></style>
-  <script src="handwriting.js?v=3" defer></script>
-  <script src="app.js?v=9" defer></script>
+  <script src="handwriting.js?v=4" defer></script>
+  <script src="app.js?v=10" defer></script>
 </head>
 <body>
 
@@ -54,17 +54,18 @@
         <label class="source-label" for="sourceMode">Tipo de foto</label>
         <select id="sourceMode" aria-describedby="manuscriptGuide">
           <option value="manuscript">Foto de manuscrito (IA)</option>
-          <option value="template">Folha modelo do Traço</option>
+          <option value="template">Folha modelo · alfabeto e números</option>
+          <option value="math">Folha modelo · matemática</option>
         </select>
         <ul class="guide" id="sourceGuide" hidden>
           <li>Baixe e imprima a folha modelo.</li>
-          <li>Preencha as letras com caneta preta ou azul.</li>
+          <li>Preencha os caracteres indicados com caneta preta ou azul.</li>
           <li>Fotografe a folha inteira de frente, com boa luz.</li>
           <li>Envie a foto e marque os <strong>quatro cantos</strong> da grade.</li>
         </ul>
 
         <p id="manuscriptGuide" class="step-desc">
-          Fotografe a página de frente e com boa luz. Letras separadas ajudam a montar a caligrafia.
+          Fotografe a página de frente e com boa luz. Caracteres separados ajudam a montar a caligrafia.
           No primeiro uso, o navegador baixa o modelo para identificar as letras no aparelho.
         </p>
 
