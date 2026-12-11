@@ -93,3 +93,13 @@ O modo Uniforme usa a amostra principal. O modo Natural alterna as amostras disp
 As alternativas são um campo opcional nas amostras salvas. Fontes e projetos antigos continuam legíveis, com o modo Uniforme por padrão. Projetos, versões, histórico e cadernos preservam as amostras associadas. A caligrafia dinâmica não liga traços entre letras. O OCR pode oferecer poucas alternativas quando as letras estão unidas ou com baixa nitidez.
 
 O teste `tests/variations-smoke.cjs` cria dois recortes para a mesma letra, verifica os modos e a promoção da amostra principal, reabre o projeto e compara o PNG com a prévia.
+
+## Editor matemático e científico
+
+Na aba Escrever, o painel Matemática e ciências insere blocos com frações, raízes quadradas e de índice indicado, potências, índices inferiores, equações, fórmulas químicas, símbolos gregos e tabelas ou matrizes de até 5 × 5. O painel tem campos para os termos e uma prévia da expressão. A ferramenta usa tipografia matemática no Canvas e mantém a caligrafia selecionada no restante do documento.
+
+Um bloco ocupa uma linha própria no texto e usa delimitadores `\[...\]`. O conteúdo admite comandos como `\frac{a}{b}`, `\root{3}{x}`, `x^{2}` e `H_{2}O`. O modo matemático é persistido com o projeto e começa desativado em documentos antigos. Blocos inválidos aparecem como texto com aviso. Expressões extensas podem ser reduzidas para caber na largura do papel.
+
+A prévia, o PNG, a impressão do PDF e a exportação de cadernos passam pelo mesmo renderizador. O parser local implementa um subconjunto de comandos matemáticos sem dependências de rede. A inserção direta de fórmulas em linha e diagramas continuam no plano. O editor compõe a notação. A resolução de equações e o balanceamento químico não fazem parte da ferramenta.
+
+O teste `tests/math-smoke.cjs` verifica a inserção, a recuperação de blocos inválidos, o salvamento do projeto, a visualização em tela pequena e as exportações.

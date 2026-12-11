@@ -1442,12 +1442,66 @@ function render(demo) {
     ctx.restore();
   }
 
+  const mathEnabled = setting('mathMode', 'off') === 'on';
+  let invalidFormulas = 0;
+  let reducedFormulas = 0;
+
+  function* layoutTokens() {
+    const splitText = /↡|\n|[^\S\n]+|[^\s↡]+/gu;
+    if (!mathEnabled || !draft.includes('\\[')) {
+      yield* draft.match(splitText) ?? [];
+      return;
+    }
+    const lines = draft.split('\n');
+    for (const [index, row] of lines.entries()) {
+      const wrapped = row.trim().match(/^\\\[(.+?)\\\]$/u);
+      if (wrapped && !row.includes('↡')) {
+        try {
+          yield {formula: mathLayout.parse(wrapped[1])};
+          continue;
+        } catch {
+          invalidFormulas++;
+        }
+      } else if (row.trim().startsWith('\\[')) {
+        invalidFormulas++;
+      }
+      yield* row.match(splitText) ?? [];
+      if (index < lines.length - 1) yield '\n';
+    }
+  }
+
+  function paintFormula(tree) {
+    const block = mathLayout.measure(ctx, tree, size);
+    const height = block.ascent + block.descent;
+    const padding = size * .18;
+    const availableWidth = limit - margin;
+    const availableHeight = pageHeight - 2 * margin - 2 * padding;
+    const fit = Math.min(1, availableWidth / block.width, availableHeight / height);
+    if (fit < .8) reducedFormulas++;
+    if (y - size + 2 * padding + height * fit > pageHeight - margin) newPage();
+    if (pageLimitReached) return;
+    const top = y - size;
+    ctx.save();
+    ctx.translate(margin, top + padding);
+    ctx.scale(fit, fit);
+    ctx.fillStyle = inkCSS;
+    ctx.strokeStyle = inkCSS;
+    block.draw(ctx, 0, block.ascent);
+    ctx.restore();
+    x = margin;
+    const rows = Math.max(1, Math.ceil((height * fit + 2 * padding) / line));
+    y += rows * line;
+  }
+
   newPage();
 
-  renderText: for (const token of draft.match(/↡|\n|[^\S\n]+|[^\s↡]+/gu) ?? []) {
+  renderText: for (const token of layoutTokens()) {
     if (pageLimitReached) break;
     if (token === '↡') { newPage(); continue; }
     if (token === '\n') { nextLine(); continue; }
+    if (typeof token === 'object') { paintFormula(token.formula); continue; }
+    if (y > pageHeight - margin) newPage();
+    if (pageLimitReached) break;
     const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));
     if (token.trim() && letterGap) {
       for (let i = 0; i < letters.length - 1; i++) letters[i].width += letterGap;
@@ -1468,6 +1522,10 @@ function render(demo) {
   }
 
   if (demo) return !pageLimitReached;
+  byId('mathRenderStatus').textContent = [
+    invalidFormulas ? `${invalidFormulas} bloco(s) matemático(s) com sintaxe inválida aparecem como texto.` : '',
+    reducedFormulas ? 'Algumas expressões foram reduzidas para caber na folha.' : '',
+  ].filter(Boolean).join(' ');
   const count = pages.children.length;
   byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
   byId('pageRenderStatus').textContent = pageLimitReached
@@ -1610,7 +1668,7 @@ const defaultFields = [
 ];
 const newSheetDefaults = {
   pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto',
-  variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
+  mathMode:'off', variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
   variationSize:'1', variationSpacing:'1', variationInk:'1',
 };
 const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', ...Object.keys(newSheetDefaults)];
@@ -1633,6 +1691,7 @@ for (const id of Object.keys(newSheetDefaults).filter(key => key.startsWith('var
   });
 }
 updateVariationControls();
+byId('mathMode').addEventListener('change', scheduleRender);
 const historyStatus = byId('historyStatus');
 
 function saveGlyph({image, baseline}) {

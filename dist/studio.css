@@ -302,3 +302,13 @@ button, .button { border-radius: 8px; }
 .glyph-variant { display: grid; justify-items: center; gap: 4px; }
 .glyph-variant button { min-height: 30px; padding: 2px 4px; font-size: .7rem; }
 #glyphGrid:has(.glyph-variant button) { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); align-items: start; }
+
+#mathForm { display: grid; gap: 6px; margin-top: 12px; }
+#mathForm input { width: 100%; }
+#mathForm .actions { margin-top: 2px; gap: 4px; }
+#mathForm .actions button { min-height: 34px; min-width: 34px; padding: 4px 6px; }
+#mathHint, #mathFeedback { margin: 2px 0; }
+#mathFeedback:empty, #mathRenderStatus:empty { display: none; }
+#mathFormulaPreview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 5px; }
+#mathRenderStatus { padding-inline: 16px; }
+@media print { #mathRenderStatus { display: none !important; } }
