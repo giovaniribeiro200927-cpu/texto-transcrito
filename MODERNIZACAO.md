@@ -55,3 +55,13 @@ A revisão permite corrigir o caractere associado, refazer recortes de manuscrit
 O editor agora conta palavras, importa TXT em UTF-8 e oferece desfazer e refazer para o conteúdo textual, inclusive após importar ou aplicar um texto reconhecido. O histórico da sessão tem até 60 estados e é reiniciado quando se troca de projeto. Em telas pequenas, Escrever, Personalizar e Visualizar têm rotas próprias. A impressão continua usando o mesmo Canvas exibido na prévia.
 
 A detecção automática de cantos, o recorte da página inteira, a edição com imagens e elementos, o histórico persistente de versões, a biblioteca de modelos personalizados e as variantes naturais de caligrafia são etapas futuras. A câmera física e navegadores além do Chromium ainda precisam de validação.
+
+### Detecção da grade, paginação e versões
+
+O assistente localiza os quatro selos roxos das folhas oficiais em uma imagem reduzida. Compara os números dos selos para identificar a orientação e só sugere cantos quando a projeção também coincide com a grade. A conferência do usuário continua antes da extração. Para folhas em preto e branco ou com selos cobertos, o caminho disponível é a marcação manual.
+
+O editor permite margens de 10, 15, 20 ou 25 mm ou as margens do modelo, orientação retrato ou paisagem e três espaçamentos entre palavras. O símbolo ↡ representa uma quebra explícita no texto. Selecione uma página para exportar seu PNG. A impressão inclui todas as páginas. O limite de prévia é de 60 páginas por projeto. Acima do limite, a exportação fica desabilitada para evitar salvar um documento incompleto. Documentos longos usam resolução reduzida para poupar memória.
+
+Cada projeto pode guardar até dez versões locais. Guardar uma versão cria uma cópia de texto, configurações e amostras. Restaurar uma versão guarda o estado imediatamente anterior no histórico. Os dados existentes continuam legíveis e passam a ter histórico quando o usuário guarda a primeira versão.
+
+Os testes de integração incluem uma folha de calibração gerada pelo Studio, sua rotação, uma imagem sem grade, exportação de PNG da segunda página, persistência de orientação e margem e restauração de versões. A detecção ainda precisa de mais validação com fotos reais de folhas amassadas, parcialmente cortadas ou com iluminação irregular.

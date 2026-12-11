@@ -205,3 +205,26 @@ button, .button { border-radius: 8px; }
   #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"]) #documento,
   #workspace[data-editor-mode="documento"]:has(#step2:not([hidden])) .controls { display: none; }
 }
+.page-navigation { padding: 12px var(--space) 0; }
+.page-navigation select { width: auto; min-width: 4rem; }
+#pageRenderStatus { margin: 0 var(--space); }
+#pageRenderStatus:empty { display: none; }
+@media screen {
+  #pages .inactive-page { display: none; }
+}
+@media print {
+  .page-navigation, #pageRenderStatus { display: none !important; }
+}
+#projectVersions { margin-top: 12px; }
+#projectVersions summary { cursor: pointer; font-weight: 600; }
+#versionStatus:empty { display: none; }
+@media print {
+  #documento { display: block; border: 0; border-radius: 0; }
+  #pages > .page {
+    width: calc(var(--print-width) - .5mm);
+    height: calc(var(--print-height) - .5mm);
+    break-inside: avoid;
+    break-after: auto;
+  }
+  #pages > .page + .page { break-before: page; }
+}

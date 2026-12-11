@@ -140,7 +140,7 @@ function download(element, name) {
 // ─── Contador de caracteres ───────────────────────────────────────────────────
 function updateCharCount() {
   const text = byId('draft').value;
-  const words = text.trim().match(/\S+/gu)?.length ?? 0;
+  const words = text.replaceAll('↡', ' ').trim().match(/\S+/gu)?.length ?? 0;
   byId('charCount').textContent = text.length.toLocaleString('pt-BR');
   byId('wordCount').textContent = `${words.toLocaleString('pt-BR')} ${words === 1 ? 'palavra' : 'palavras'}`;
 }
@@ -751,7 +751,31 @@ function processCalibration(source, current) {
   byId('alignment').hidden = false;
   setStatus('Foto carregada. Marque os quatro cantos da grade da folha modelo.');
   showPhoto();
+  suggestCalibrationCorners(false);
 }
+
+function suggestCalibrationCorners(reportFailure) {
+  const currentSource = sourceImage;
+  const currentRequest = request;
+  const previousCorners = corners.slice();
+  requestAnimationFrame(() => {
+    if (currentRequest !== request || sourceImage !== currentSource
+      || corners.length !== previousCorners.length
+      || corners.some((corner, i) => corner !== previousCorners[i])) return;
+    const rows = Math.ceil(selectedTemplate().length / columns);
+    const points = findCalibrationCorners(currentSource, calibrationSheet(), rows);
+    if (points && hasTemplateGrid(currentSource.getContext('2d').getImageData(0, 0, photo.width, photo.height),
+      gridProjection(points), rows)) {
+      corners.splice(0, corners.length, ...points);
+      showPhoto();
+      setStatus('Cantos sugeridos. Confira a marcação e prossiga ou marque novamente.', 'success');
+    } else if (reportFailure) {
+      setStatus('A detecção não confirmou a grade. Você pode girar a foto ou marcar os cantos manualmente.');
+    }
+  });
+}
+
+byId('detectCorners').onclick = () => suggestCalibrationCorners(true);
 
 byId('rotateCapture').onclick = () => {
   if (!captureSource) return;
@@ -805,7 +829,7 @@ photo.onclick = event => {
   }
   showPhoto();
   if (corners.length === 4) {
-    setStatus('✔ 4 cantos marcados. Clique em "Usar minha letra" para extrair.', 'success');
+    setStatus('✔ 4 cantos marcados. Clique em "Extrair para revisão" para continuar.', 'success');
   } else {
     setStatus(`📌 Canto ${corners.length} marcado. Marque o canto ${corners.length + 1}.`, 'info');
   }
@@ -1214,7 +1238,9 @@ function render(demo) {
   const size       = demo ? 25 : Number(byId('size').value);
   const paperStyle = demo ? 'lined' : byId('paper').value;
   const model = demo ? {width: 90, height: 62, margin: 7} : pageModels[byId('pageModel').value] ?? pageModels.a4;
-  const {width, height} = model;
+  const landscape = !demo && byId('pageOrientation').value === 'landscape';
+  const width = landscape ? model.height : model.width;
+  const height = landscape ? model.width : model.height;
   if (!demo) byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
   pages.style.setProperty('--print-width', `${width}mm`);
   pages.style.setProperty('--print-height', `${height}mm`);
@@ -1229,7 +1255,9 @@ function render(demo) {
   const line       = size * (demo ? 1.38 : Number(byId('lineSpacing').value));
   const letterGap  = size * (demo ? 0 : Number(byId('letterSpacing').value));
   const missing    = new Set();
-  const margin     = Math.round(model.margin * 96 / 25.4);
+  const marginSetting = demo ? 'model' : byId('pageMargin').value;
+  const margin = Math.round((marginSetting === 'model' ? model.margin : Number(marginSetting)) * 96 / 25.4);
+  const wordSpacing = demo ? 1 : Number(byId('wordSpacing').value);
   const pageWidth  = Math.round(width * 96 / 25.4);
   const pageHeight = Math.round(height * 96 / 25.4);
   const limit      = pageWidth - margin;
@@ -1241,14 +1269,23 @@ function render(demo) {
   const typicalAscent = ascents.length >= 3 ? ascents[Math.floor(ascents.length / 2)] : size * .38;
 
   let ctx, x, y;
+  const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
+  const explicitLines = draft.split(/[\n↡]/u).length;
+  const manyBreaks = (draft.match(/↡/gu)?.length ?? 0) >= 8;
+  const resolution = explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
+  let pageLimitReached = false;
 
   function newPage() {
-    const page     = canvas(pageWidth * 2, pageHeight * 2);
+    if (!demo && pages.children.length >= 60) {
+      pageLimitReached = true;
+      return;
+    }
+    const page = canvas(pageWidth * resolution, pageHeight * resolution);
     page.className = 'page';
     page.setAttribute('aria-label', `Página ${pages.children.length + 1}`);
     pages.append(page);
     ctx = page.getContext('2d');
-    ctx.scale(2, 2);
+    ctx.scale(resolution, resolution);
 
     // Fundo
     ctx.fillStyle = bgColor;
@@ -1306,7 +1343,7 @@ function render(demo) {
   function metrics(character) {
     const glyph = samples.get(character);
     if (!glyph) {
-      return { width: Math.max(size * .25, ctx.measureText(character).width) + size * .045 };
+      return {width: (Math.max(size * .25, ctx.measureText(character).width) + size * .045) * (character.trim() ? 1 : wordSpacing)};
     }
     const height = glyph.image.height * sampleScale;
     const width = glyph.image.width * sampleScale;
@@ -1315,8 +1352,9 @@ function render(demo) {
 
   newPage();
 
-  const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
-  for (const token of draft.match(/\n|[^\S\n]+|\S+/gu) ?? []) {
+  renderText: for (const token of draft.match(/↡|\n|[^\S\n]+|[^\s↡]+/gu) ?? []) {
+    if (pageLimitReached) break;
+    if (token === '↡') { newPage(); continue; }
     if (token === '\n') { nextLine(); continue; }
     const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));
     if (token.trim() && letterGap) {
@@ -1326,6 +1364,7 @@ function render(demo) {
     if (token.trim() && x > margin && x + tokenWidth > limit && tokenWidth <= limit - margin) nextLine();
     for (const letter of letters) {
       if (x + letter.width > limit) nextLine();
+      if (pageLimitReached) break renderText;
       if (letter.glyph) {
         ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
       } else if (letter.character.trim()) {
@@ -1339,10 +1378,42 @@ function render(demo) {
   if (demo) return;
   const count = pages.children.length;
   byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
-  byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
+  byId('pageRenderStatus').textContent = pageLimitReached
+    ? 'O documento passa de 60 páginas. Reduza o texto ou divida o projeto antes de exportar.' : '';
+  byId('png').disabled = pageLimitReached;
+  byId('print').disabled = pageLimitReached;
+  const selector = byId('activePage');
+  const selectedPage = Math.min(Number(selector.value) || 1, count);
+  if (selector.options.length !== count) {
+    selector.replaceChildren(...Array.from({length: count}, (_, index) => new Option(String(index + 1), index + 1)));
+  }
+  selector.value = String(selectedPage);
+  byId('pageNavigation').hidden = count < 2;
+  showDocumentPage();
   byId('missing').textContent = missing.size
     ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
     : '';
+}
+
+function showDocumentPage() {
+  const selector = byId('activePage');
+  const current = Number(selector.value);
+  const pages = byId('pages');
+  for (const [index, page] of [...pages.children].entries()) {
+    page.classList.toggle('inactive-page', index + 1 !== current);
+  }
+  byId('previousPage').disabled = current <= 1;
+  byId('nextPage').disabled = current >= pages.children.length;
+  byId('png').textContent = pages.children.length === 1 ? 'Baixar PNG' : `PNG da página ${current}`;
+}
+
+byId('activePage').onchange = showDocumentPage;
+for (const [id, step] of [['previousPage', -1], ['nextPage', 1]]) {
+  byId(id).onclick = () => {
+    const selector = byId('activePage');
+    selector.value = String(Number(selector.value) + step);
+    showDocumentPage();
+  };
 }
 
 // ─── Agenda render ────────────────────────────────────────────────────────────
@@ -1362,6 +1433,7 @@ byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
 byId('lineSpacing').onchange = scheduleRender;
 byId('letterSpacing').onchange = scheduleRender;
+for (const id of ['pageMargin', 'pageOrientation', 'wordSpacing']) byId(id).onchange = scheduleRender;
 
 let replacementRequest = 0;
 let replacementReader;
@@ -1444,7 +1516,7 @@ const defaultFields = [
   ['lineSpacing', 'Entre linhas'],
   ['letterSpacing', 'Entre letras'],
 ];
-const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing'];
+const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', 'pageMargin', 'pageOrientation', 'wordSpacing'];
 const historyStatus = byId('historyStatus');
 
 function captureFont() {
@@ -1463,10 +1535,13 @@ function restoreFont(samples) {
   }));
 }
 
-function applySettings(settings) {
+function applySettings(settings, restoreLegacyPageSettings = false) {
   for (const id of sheetFields) {
     const select = byId(id);
     if ([...select.options].some(option => option.value === settings[id])) select.value = settings[id];
+    else if (restoreLegacyPageSettings && ['pageMargin', 'pageOrientation', 'wordSpacing'].includes(id)) {
+      select.value = {pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1'}[id];
+    }
   }
   if (!settings.paper && settings.pageModel && pageModels[settings.pageModel]) {
     byId('paper').value = pageModels[settings.pageModel].ruling;
@@ -1575,7 +1650,7 @@ async function reopenSheet(sheet) {
     if (current !== request) return;
     document.dispatchEvent(new Event('traco:history-open'));
     clearManuscriptReview();
-    applySettings(sheet.settings);
+    applySettings(sheet.settings, true);
     draft.value = sheet.text;
     updateCharCount();
     activateGlyphs(samples, false);
@@ -1627,11 +1702,14 @@ window.addEventListener('hashchange', showHistory);
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick = () => {
   render();
-  download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
+  if (byId('png').disabled) return;
+  const page = Number(byId('activePage').value);
+  download(byId('pages').children[page - 1], `Traco-Pagina-${page}.png`);
   rememberSheet('PNG');
 };
 byId('print').onclick = () => {
   render();
+  if (byId('print').disabled) return;
   rememberSheet('Impressão');
   window.print();
 };

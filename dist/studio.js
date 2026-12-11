@@ -107,6 +107,8 @@
   let projectListRequest = 0;
   let lastRoute;
   let generation = 0;
+  let versions = [];
+  let pendingWrite = Promise.resolve();
 
   async function projects(mode, action) {
     const db = await new Promise((resolve, reject) => {
@@ -127,6 +129,16 @@
     }
   }
 
+  function projectSnapshot() {
+    return {
+      name: projectName.value.trim() || 'Documento sem título',
+      text: editor.value,
+      settings: Object.fromEntries(sheetFields.map(id => [id, byId(id).value])),
+      samples: captureFont(),
+      updated: Date.now(),
+    };
+  }
+
   async function saveProject() {
     clearTimeout(saveTimer);
     saveTimer = undefined;
@@ -137,15 +149,10 @@
     if (!projectId) projectId = crypto.randomUUID();
     const current = generation;
     try {
-      const project = {
-        id: projectId,
-        name: projectName.value.trim() || 'Documento sem título',
-        text: editor.value,
-        settings: Object.fromEntries(sheetFields.map(id => [id, byId(id).value])),
-        samples: captureFont(),
-        updated: Date.now(),
-      };
-      await projects('readwrite', store => store.put(project));
+      const project = {id: projectId, ...projectSnapshot(), versions};
+      const write = pendingWrite.then(() => projects('readwrite', store => store.put(project)));
+      pendingWrite = write.catch(() => {});
+      await write;
       if (current === generation) projectStatus.textContent = 'Salvo neste navegador.';
       return true;
     } catch {
@@ -174,13 +181,15 @@
   });
 
   async function openProject(project) {
-    if (loadingProject) return;
-    if (saveTimer && !await saveProject()) return;
+    if (loadingProject) return false;
+    if (saveTimer && !await saveProject()) return false;
     loadingProject = true;
     try {
       const samples = await restoreFont(project.samples);
       generation++;
       projectId = project.id;
+      versions = project.versions ?? [];
+      refreshVersions();
       projectName.value = project.name;
       clearManuscriptReview();
       if (samples.length) {
@@ -193,24 +202,71 @@
         byId('status').hidden = true;
         byId('replacementPanel').hidden = true;
       }
-      applySettings(project.settings);
+      applySettings(project.settings, true);
       editor.value = project.text;
       resetTextHistory();
       updateCharCount();
       render();
       projectStatus.textContent = 'Salvo neste navegador.';
       location.hash = glyphs.size ? '#step2' : '#step1';
+      return true;
     } catch {
       byId('projectList').prepend(Object.assign(document.createElement('p'), {textContent: 'Este projeto não pôde ser aberto.'}));
+      return false;
     } finally {
       loadingProject = false;
     }
   }
 
+  const versionStatus = byId('versionStatus');
+  function refreshVersions() {
+    const list = byId('versionList');
+    list.replaceChildren();
+    if (!versions.length) {
+      list.textContent = 'As versões que você guardar vão aparecer aqui.';
+      return;
+    }
+    const format = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'});
+    for (const version of versions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `Restaurar · ${format.format(version.updated)}`;
+      button.onclick = async () => {
+        if (loadingProject || !window.confirm('Restaurar esta versão? O estado atual será guardado no histórico.')) return;
+        const backup = projectSnapshot();
+        const history = [backup, ...versions.filter(item => item !== version), version].slice(0, 10);
+        if (await openProject({id: projectId, ...version, versions: history})) {
+          versionStatus.textContent = await saveProject() ? 'Versão restaurada.' : 'Versão aberta. O navegador não conseguiu salvá-la.';
+        } else {
+          versionStatus.textContent = 'Não foi possível restaurar esta versão.';
+        }
+      };
+      list.append(button);
+    }
+  }
+
+  byId('saveVersion').onclick = async () => {
+    if (loadingProject) return;
+    if (!editor.value.trim() && !projectName.value.trim() && !projectId) {
+      versionStatus.textContent = 'Digite um texto ou dê um nome ao projeto para guardar a primeira versão.';
+      return;
+    }
+    const current = generation;
+    const previous = versions;
+    const next = [projectSnapshot(), ...versions].slice(0, 10);
+    versions = next;
+    const saved = await saveProject();
+    if (current !== generation || versions !== next) return;
+    if (!saved) versions = previous;
+    refreshVersions();
+    versionStatus.textContent = saved ? 'Versão guardada.' : 'O navegador não conseguiu guardar a versão.';
+  };
+
   async function listProjects() {
     const list = byId('projectList');
     const current = ++projectListRequest;
     if (saveTimer) await saveProject();
+    await pendingWrite;
     try {
       const entries = await projects('readonly', store => store.getAll());
       if (current !== projectListRequest) return;
@@ -257,6 +313,9 @@
     if (saveTimer && !await saveProject()) return;
     generation++;
     projectId = undefined;
+    versions = [];
+    refreshVersions();
+    versionStatus.textContent = '';
     projectName.value = '';
     editor.value = '';
     resetTextHistory();
@@ -345,6 +404,35 @@
     (destination.hidden ? byId('step1') : destination).scrollIntoView();
   }
 
+  function nearestPageBreak() {
+    const caret = editor.selectionStart;
+    const previous = caret ? editor.value.lastIndexOf('↡', caret - 1) : -1;
+    const next = editor.value.indexOf('↡', caret);
+    if (previous < 0) return next;
+    if (next < 0) return previous;
+    return caret - previous <= next - caret ? previous : next;
+  }
+
+  function updatePageBreakButton() {
+    byId('removePageBreak').disabled = !editor.value.includes('↡');
+  }
+
+  byId('insertPageBreak').onclick = () => {
+    if (editor.value.length - (editor.selectionEnd - editor.selectionStart) >= editor.maxLength) return;
+    editor.setRangeText('↡', editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    editor.focus();
+  };
+  byId('removePageBreak').onclick = () => {
+    const index = nearestPageBreak();
+    if (index < 0) return;
+    editor.setRangeText('', index, index + 1, 'end');
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    editor.focus();
+  };
+  editor.addEventListener('input', updatePageBreakButton);
+  document.addEventListener('traco:draft', updatePageBreakButton);
+
   const undo = byId('undoText');
   const redo = byId('redoText');
   const importFile = byId('importTextFile');
@@ -365,6 +453,7 @@
     editRevision++;
     importStatus.textContent = '';
     updateHistoryButtons();
+    updatePageBreakButton();
   }
 
   function recordText() {
@@ -436,10 +525,14 @@
     if (saveTimer) void saveProject();
     generation++;
     projectId = undefined;
+    versions = [];
+    refreshVersions();
+    versionStatus.textContent = '';
     projectName.value = '';
     editRevision++;
     queueMicrotask(resetTextHistory);
   });
   window.addEventListener('hashchange', routeStudio);
+  refreshVersions();
   routeStudio();
 })();
