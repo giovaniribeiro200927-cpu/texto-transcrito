@@ -111,3 +111,11 @@ Na prévia, **Mais opções de exportação** permite escolher PNG, JPEG ou PDF,
 A exportação repagina o texto quando o formato do papel muda e reutiliza o motor da prévia. As alterações feitas no diálogo valem apenas para o arquivo. As imagens registram a densidade escolhida no PNG e nos JPEG com cabeçalho JFIF. O processamento é local e limita a soma das páginas selecionadas a 50 milhões de pixels por exportação. Em caso de limite, o usuário pode selecionar menos páginas ou uma resolução menor. O histórico guarda a folha com os ajustes usados.
 
 Os arquivos PNG e JPEG são rasterizados. O PDF de impressão incorpora as páginas renderizadas. SVG e fontes instaláveis continuam no plano e requerem uma etapa própria de vetorização. O teste `tests/export-smoke.cjs` cobre intervalos válidos e inválidos, PNG transparente, dimensões e densidade, JPEG, ZIP e PDF com seleção de páginas.
+
+## Backup e recuperação
+
+Em **Configurações → Backup e recuperação**, é possível baixar e restaurar um arquivo JSON v1 de até 32 MB. Ele inclui projetos e versões, cadernos com relações entre páginas, fontes e alternativas, modelos de papel, favoritos de papel e preferências. O catálogo de exportações recentes fica fora deste formato. A operação é local, e o arquivo contém dados pessoais em texto e imagens PNG. Guarde-o em um local privado.
+
+A importação valida a estrutura e as referências entre registros, verifica os recortes e mostra os totais antes de gravar. Registros idênticos são reaproveitados. Um conflito de projeto ou caderno recebe um novo identificador para manter o registro local e preservar as ligações do backup. Fontes e modelos de mesmo nome recebem nomes distintos quando o conteúdo é diferente. Preferências locais têm prioridade. As gravações de cadernos e projetos usam uma transação IndexedDB, e gravações locais desta operação são revertidas se a restauração falhar.
+
+O teste `tests/backup-smoke.cjs` cobre restauração em uma origem limpa, cancelamento, rejeição de referências quebradas, preservação de conflitos, reimportação e uma falha de cota simulada.

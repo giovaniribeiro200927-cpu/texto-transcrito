@@ -24,6 +24,7 @@
   <script src="math-editor.js?v=1" defer></script>
   <script src="notebooks.js?v=1" defer></script>
   <script src="document-export.js?v=1" defer></script>
+  <script src="studio-backup.js?v=1" defer></script>
 </head>
 <body>
 
@@ -234,6 +235,22 @@
           <button type="submit">Salvar como padrão</button>
           <p id="settingsStatus" role="status"></p>
         </form>
+        <section aria-labelledby="backupTitle">
+          <h3 id="backupTitle">Backup e recuperação</h3>
+          <p>Guarde uma cópia dos projetos, caligrafias, modelos de papel, cadernos e preferências em um arquivo JSON.</p>
+          <p>O arquivo inclui textos e amostras de caligrafia. Guarde-o em um local privado. Os arquivos são processados no navegador.</p>
+          <div class="actions">
+            <button type="button" id="downloadStudioBackup">Baixar backup</button>
+            <button type="button" id="chooseStudioBackup">Importar backup</button>
+            <input type="file" id="studioBackupFile" accept=".json,application/json" hidden>
+          </div>
+          <p id="studioBackupStatus" role="status"></p>
+          <div class="actions" id="backupReview" hidden>
+            <button type="button" id="confirmStudioBackup" class="primary">Restaurar dados</button>
+            <button type="button" id="cancelStudioBackup">Cancelar</button>
+          </div>
+          <button type="button" id="reloadStudioBackup" hidden>Recarregar configurações</button>
+        </section>
       </details>
       <details class="lobby-panel" id="historyPanel">
         <summary>Histórico</summary>
