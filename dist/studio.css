@@ -169,3 +169,39 @@ button, .button { border-radius: 8px; }
 .capture-zone { border: 1px dashed var(--field-border); border-radius: 8px; padding: 10px; }
 .capture-zone.dragging { border-color: var(--green); background: var(--wash); }
 .capture-note { flex-basis: 100%; margin: 0; }
+
+.calibration-steps {
+  padding: 0;
+  margin: 0 0 18px;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.calibration-steps button { font-size: .78rem; padding-inline: 9px; min-height: 38px; }
+.calibration-steps button[aria-current="step"] { background: var(--wash); color: var(--green-deep); border-color: var(--green); }
+[data-calibration-panel] > h3 { margin: 0 0 12px; font-size: 1.08rem; }
+#calibrationPhrase { display: block; width: 100%; margin-top: 5px; }
+.calibration-preview { max-height: 170px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+.calibration-preview .page { box-shadow: none; }
+.sample-adjustments { width: 100%; font-size: .72rem; }
+.sample-adjustments summary { cursor: pointer; }
+.sample-adjustments input { display: block; width: 100%; margin-inline: 0; }
+#calibrationPrint { display: none; }
+@media print {
+  body.printing-calibration > :not(#calibrationPrint) { display: none !important; }
+  body.printing-calibration #calibrationPrint { display: grid; place-items: start center; }
+  #calibrationPrint canvas { width: auto; max-width: 210mm; height: auto; max-height: 296mm; object-fit: contain; }
+}
+#capturePreview { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.mobile-editor-nav { display: none; }
+.editor-tools p:empty { display: none; }
+@media screen and (max-width: 700px) {
+  #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"], [data-editor-mode="documento"]) .mobile-editor-nav { display: flex; }
+  .mobile-editor-nav a[aria-current] { background: var(--wash); color: var(--green-deep); border-color: var(--green); }
+  #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"], [data-editor-mode="documento"]):has(#step2:not([hidden])) #step1 { display: none; }
+  #workspace[data-editor-mode="step2"] #editorSettings,
+  #workspace[data-editor-mode="personalizar"] :is(#writingContent, #replacementPanel),
+  #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"]) #documento,
+  #workspace[data-editor-mode="documento"]:has(#step2:not([hidden])) .controls { display: none; }
+}

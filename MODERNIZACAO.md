@@ -45,3 +45,13 @@ A captura aceita o seletor de arquivos, o botão de câmera traseira nos navegad
 `tests/studio-smoke.cjs` usa Playwright e Chromium já instalados no ambiente de teste. Execute `node tests/studio-smoke.cjs`. Defina `TRACO_CHROMIUM` se precisar usar um executável Chromium específico. O teste cobre a página inicial, demonstração, temas, navegação, Captura, IndexedDB de projetos, fontes, histórico, PNG, geração de PDF pelo Chromium e estilos de impressão e larguras entre 320 e 2.560 pixels. A captura pela câmera física deve ser validada em um aparelho móvel.
 
 O teste separado de reescrita processou uma imagem em inglês com o OCR carregado no navegador e verificou revisão, reaplicação e exportação em PNG. A qualidade de leitura de manuscritos pessoais em português continua dependente do modelo e da qualidade da foto.
+
+## Fase 2 — Assistente e editor
+
+A criação de caligrafias usa cinco etapas, com retorno às etapas anteriores enquanto a página está aberta. A preparação oferece a mesma grade em PNG e no diálogo de impressão ou PDF. A captura mantém os avisos de qualidade. O processamento oferece rotação de 90°, OCR local ou correção de perspectiva a partir de quatro pontos marcados manualmente. Ambas as formas de extração passam pela revisão antes de ativar as amostras.
+
+A revisão permite corrigir o caractere associado, refazer recortes de manuscritos, ajustar largura e posição na linha, selecionar amostras e testar uma frase com indicação dos caracteres faltantes. A biblioteca permite carregar, renomear, duplicar, atualizar e excluir fontes salvas. A atualização e a exclusão pedem confirmação. Projetos e folhas de histórico guardam suas próprias amostras.
+
+O editor agora conta palavras, importa TXT em UTF-8 e oferece desfazer e refazer para o conteúdo textual, inclusive após importar ou aplicar um texto reconhecido. O histórico da sessão tem até 60 estados e é reiniciado quando se troca de projeto. Em telas pequenas, Escrever, Personalizar e Visualizar têm rotas próprias. A impressão continua usando o mesmo Canvas exibido na prévia.
+
+A detecção automática de cantos, o recorte da página inteira, a edição com imagens e elementos, o histórico persistente de versões, a biblioteca de modelos personalizados e as variantes naturais de caligrafia são etapas futuras. A câmera física e navegadores além do Chromium ainda precisam de validação.

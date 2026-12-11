@@ -9,12 +9,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=1">
+  <link rel="stylesheet" href="studio.css?v=3">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=18" defer></script>
-  <script src="studio.js?v=1" defer></script>
+  <script src="app.js?v=20" defer></script>
+  <script src="calibration.js?v=1" defer></script>
+  <script src="studio.js?v=2" defer></script>
 </head>
 <body>
 
@@ -206,6 +207,18 @@
       <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
       <p id="projectStatus" class="note" role="status"></p>
       <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
+      <div class="actions editor-tools" data-requires-handwriting hidden>
+        <button type="button" id="undoText" disabled>Desfazer texto</button>
+        <button type="button" id="redoText" disabled>Refazer texto</button>
+        <button type="button" id="importText">Importar TXT</button>
+        <input id="importTextFile" type="file" accept=".txt,text/plain" hidden>
+        <p id="importTextStatus" class="note" role="status"></p>
+      </div>
+      <nav class="mobile-editor-nav actions" id="mobileEditorNav" aria-label="Modo do editor" data-requires-handwriting hidden>
+        <a href="#step2" class="button">Escrever</a>
+        <a href="#personalizar" class="button">Personalizar</a>
+        <a href="#documento" class="button">Visualizar</a>
+      </nav>
     </div>
   <!-- Coluna esquerda: controles -->
   <div class="controls">
@@ -222,6 +235,14 @@
 
       <div class="step-body">
         <p id="replacementHint" class="step-desc" hidden>Use uma fonte salva ou envie uma foto da sua caligrafia. Depois, envie a folha com o texto que você quer reescrever.</p>
+        <ol class="calibration-steps" aria-label="Etapas da caligrafia">
+          <li><button type="button" data-calibration-step="prepare" aria-current="step">1. Preparar</button></li>
+          <li><button type="button" data-calibration-step="capture">2. Capturar</button></li>
+          <li><button type="button" data-calibration-step="process" disabled>3. Processar</button></li>
+          <li><button type="button" data-calibration-step="review" disabled>4. Revisar</button></li>
+          <li><button type="button" data-calibration-step="finish" disabled>5. Finalizar</button></li>
+        </ol>
+        <div data-calibration-panel="prepare">
         <label class="source-label" for="sourceMode">Tipo de foto</label>
         <select id="sourceMode" aria-describedby="manuscriptGuide">
           <option value="manuscript">Foto de manuscrito (IA)</option>
@@ -239,10 +260,16 @@
           Fotografe a página de frente, com boa luz. A leitura é feita no aparelho.
         </p>
 
+        <div class="actions">
+          <button id="template" type="button" hidden>Baixar folha modelo (PNG)</button>
+          <button id="printTemplate" type="button" hidden>Imprimir ou salvar PDF</button>
+          <button type="button" class="primary" id="goCapture">Continuar para captura</button>
+        </div>
+        </div>
+        <div data-calibration-panel="capture" hidden>
+        <h3>Envie a foto da sua escrita</h3>
         <div class="actions capture-zone" id="captureZone">
-          <button id="template" type="button" hidden>Baixar folha modelo</button>
           <label class="button primary" for="file" id="uploadLabel">Enviar foto do caderno</label>
-          <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
           <input class="file" id="file" type="file" accept="image/*">
           <label class="button" for="cameraFile">Usar câmera</label>
           <input class="file" id="cameraFile" type="file" accept="image/*" capture="environment">
@@ -250,33 +277,17 @@
           <p class="note capture-note" id="photoQuality" role="status" hidden></p>
         </div>
 
-        <details class="manual-samples" id="savedFontPanel">
-          <summary>Fontes salvas</summary>
-          <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
-          <label class="field" for="savedFont">Escolher fonte</label>
-          <select id="savedFont" disabled>
-            <option value="">Nenhuma fonte salva</option>
-          </select>
-          <div class="actions">
-            <button id="loadFont" type="button" disabled>Usar fonte salva</button>
-          </div>
-          <form id="saveFontForm" hidden>
-            <label class="field" for="fontName">Nome da fonte atual</label>
-            <input id="fontName" type="text" maxlength="60" required>
-            <div class="actions">
-              <button type="submit">Salvar fonte atual</button>
-            </div>
-          </form>
-          <p id="fontStatus" class="step-desc" role="status"></p>
-        </details>
-        <p id="status" role="status" class="status-msg"></p>
-        <div class="actions" data-requires-handwriting hidden>
-          <a class="button primary" href="#step2">Ir para o editor</a>
         </div>
-        <label class="check-option" id="keepSamplesOption" hidden>
-          <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
-        </label>
-
+        <p id="status" role="status" class="status-msg"></p>
+        <div data-calibration-panel="process" hidden>
+          <h3>Confira a orientação da foto</h3>
+          <p id="processingQuality" class="note"></p>
+          <canvas id="capturePreview" aria-label="Orientação atual da foto" hidden></canvas>
+          <div class="actions">
+            <button type="button" id="rotateCapture">Girar 90° e processar</button>
+            <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
+            <button type="button" id="goManual" hidden>Recortar letras manualmente</button>
+          </div>
         <!-- Área de marcação de cantos -->
         <div id="alignment" hidden>
           <div class="alignment-hint">
@@ -296,6 +307,16 @@
           </div>
         </div>
 
+        </div>
+        <div data-calibration-panel="review" hidden>
+          <h3>Revise os recortes</h3>
+          <label class="check-option" id="keepSamplesOption" hidden>
+            <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
+          </label>
+          <label for="calibrationPhrase">Frase de teste</label>
+          <input type="text" id="calibrationPhrase" value="Minha letra tem vida." maxlength="90">
+          <p class="note" id="calibrationMissing" role="status"></p>
+          <div class="calibration-preview" id="calibrationPreview" aria-hidden="true"></div>
         <details id="manualSamples" class="manual-samples" hidden>
           <summary>Recortar uma letra na foto</summary>
           <p id="manualHint" class="step-desc">Toque em dois cantos opostos ao redor de uma única letra. Depois, digite o caractere desse recorte.</p>
@@ -337,11 +358,43 @@
           <button id="applySamples" class="primary" type="button" disabled>Usar letras selecionadas</button>
         </section>
 
+        </div>
+        <div data-calibration-panel="finish" hidden>
+          <h3>Sua caligrafia está pronta</h3>
+          <form id="saveFontForm" hidden>
+            <label class="field" for="fontName">Nome da fonte atual</label>
+            <input id="fontName" type="text" maxlength="60" required>
+            <div class="actions">
+              <button type="submit">Salvar fonte atual</button>
+            </div>
+          </form>
+          <p class="note" id="calibrationSaveStatus" role="status"></p>
+          <a class="button primary" href="#step2">Ir para o editor</a>
         <!-- Prévia dos glifos extraídos -->
         <details id="glyphPreview" class="manual-samples" hidden>
           <summary>Ver caracteres da fonte</summary>
           <div id="glyphGrid" class="glyph-grid"></div>
         </details>
+        </div>
+        <details class="manual-samples" id="savedFontPanel">
+          <summary>Fontes salvas</summary>
+          <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
+          <label class="field" for="savedFont">Escolher fonte</label>
+          <select id="savedFont" disabled>
+            <option value="">Nenhuma fonte salva</option>
+          </select>
+          <div class="actions">
+            <button id="loadFont" type="button" disabled>Usar fonte salva</button>
+          </div>
+          <div class="actions">
+            <button type="button" id="renameFont" disabled>Renomear fonte</button>
+            <button type="button" id="duplicateFont" disabled>Duplicar fonte</button>
+            <button type="button" id="updateSavedFont" disabled>Atualizar com as amostras ativas</button>
+            <button type="button" id="deleteFont" disabled>Excluir fonte</button>
+          </div>
+          <p id="fontStatus" class="step-desc" role="status"></p>
+        </details>
+
       </div>
     </div>
 
@@ -367,9 +420,12 @@
             <button id="useReplacementText" type="button">Substituir texto do editor</button>
           </div>
         </details>
+        <div id="writingContent">
         <label class="field" for="draft">Conteúdo</label>
         <textarea id="draft" rows="7" maxlength="30000" placeholder="Coloque o texto que você quer aqui"></textarea>
-        <div class="char-count"><span id="charCount">0</span> / 30.000 caracteres</div>
+        <div class="char-count"><span id="wordCount">0 palavras</span> · <span id="charCount">0</span> / 30.000 caracteres</div>
+        </div>
+        <div id="editorSettings">
 
         <div class="settings">
           <label>
@@ -443,6 +499,7 @@
           </label>
           </div>
         </details>
+        </div>
       </div>
     </div>
 
@@ -471,5 +528,6 @@
 </main>
 
 </div>
+<div id="calibrationPrint" hidden></div>
 </body>
 </html>

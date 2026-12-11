@@ -79,6 +79,11 @@ const photo  = byId('photo');
 const photoContext = photo.getContext('2d', { willReadFrequently: true });
 const corners = [];
 let sourceImage;
+let captureSource;
+
+function calibrationEvent(step) {
+  document.dispatchEvent(new CustomEvent('traco:calibration', {detail: step}));
+}
 let request = 0;
 let reader;
 let reading = false;
@@ -134,8 +139,10 @@ function download(element, name) {
 
 // ─── Contador de caracteres ───────────────────────────────────────────────────
 function updateCharCount() {
-  const len = byId('draft').value.length;
-  byId('charCount').textContent = len.toLocaleString('pt-BR');
+  const text = byId('draft').value;
+  const words = text.trim().match(/\S+/gu)?.length ?? 0;
+  byId('charCount').textContent = text.length.toLocaleString('pt-BR');
+  byId('wordCount').textContent = `${words.toLocaleString('pt-BR')} ${words === 1 ? 'palavra' : 'palavras'}`;
 }
 byId('draft').addEventListener('input', updateCharCount);
 updateCharCount();
@@ -150,7 +157,7 @@ function setStepDone(stepId, badgeId) {
 }
 
 // ─── Baixar folha modelo ──────────────────────────────────────────────────────
-byId('template').onclick = () => {
+function calibrationSheet() {
   const symbols = selectedTemplate();
   const rows = Math.ceil(symbols.length / columns);
   const sheet = canvas(1120, Math.max(1584, 296 + rows * cellHeight));
@@ -231,7 +238,27 @@ byId('template').onclick = () => {
   });
   ctx.textAlign = 'left';
 
-  download(sheet, symbols === mathTemplate ? 'Traco-Folha-Matematica.png' : 'Traco-Folha-Modelo.png');
+  return sheet;
+}
+
+byId('template').onclick = () => download(calibrationSheet(), selectedTemplate() === mathTemplate
+  ? 'Traco-Folha-Matematica.png' : 'Traco-Folha-Modelo.png');
+
+byId('printTemplate').onclick = () => {
+  const printable = byId('calibrationPrint');
+  const format = byId('printPageFormat');
+  const previous = format.textContent;
+  printable.replaceChildren(calibrationSheet());
+  printable.hidden = false;
+  document.body.classList.add('printing-calibration');
+  format.textContent = '@page { size: A4; margin: 0; }';
+  window.addEventListener('afterprint', () => {
+    printable.hidden = true;
+    printable.replaceChildren();
+    document.body.classList.remove('printing-calibration');
+    format.textContent = previous;
+  }, {once: true});
+  window.print();
 };
 
 // ─── Exibir foto com marcadores de canto ─────────────────────────────────────
@@ -312,6 +339,7 @@ function updateSourceMode() {
   byId('sourceGuide').hidden = manuscript;
   byId('manuscriptGuide').hidden = !manuscript;
   byId('template').hidden = manuscript;
+  byId('printTemplate').hidden = manuscript;
   byId('uploadLabel').textContent = manuscript ? 'Enviar foto do caderno' : 'Enviar foto da folha modelo';
 }
 
@@ -321,6 +349,8 @@ byId('sourceMode').onchange = () => {
   clearManuscriptReview();
   byId('alignment').hidden = true;
   updateSourceMode();
+  captureSource = undefined;
+  calibrationEvent('prepare');
   setStatus('Envie uma foto para criar amostras da sua letra.');
 };
 
@@ -338,6 +368,7 @@ function validLetter(value) {
 function updateApplyButton() {
   const grid = byId('sampleGrid');
   const selected = grid.querySelectorAll('input:checked').length;
+  document.dispatchEvent(new Event('traco:sample-selection'));
   byId('applySamples').disabled = !selected;
   byId('sampleSelection').textContent = grid.childElementCount
     ? `${selected} de ${grid.childElementCount} amostras selecionadas.`
@@ -371,7 +402,27 @@ function showSampleCards() {
     const keep = old?.dataset.manual === card.dataset.manual && old.querySelector('img').src === img.src;
     letter.value = keep ? old.querySelector('input[type="text"]').value : character;
     check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character) || glyph.suggested === true;
-    card.append(img, letter, check);
+    const adjustments = document.createElement('details');
+    adjustments.className = 'sample-adjustments';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Ajustar';
+    adjustments.append(summary);
+    for (const [name, title, min, max, initial] of [
+      ['width', 'Largura (%)', 70, 130, 100],
+      ['baseline', 'Altura na linha (%)', -20, 20, 0],
+    ]) {
+      const field = document.createElement('label');
+      field.textContent = title;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = min;
+      slider.max = max;
+      slider.dataset.adjustment = name;
+      slider.value = keep ? old.querySelector(`[data-adjustment="${name}"]`).value : initial;
+      field.append(slider);
+      adjustments.append(field);
+    }
+    card.append(img, letter, check, adjustments);
     grid.append(card);
   }
   updateApplyButton();
@@ -418,6 +469,17 @@ byId('copyTranscription').onclick = () => {
   byId('copyTranscription').disabled = true;
   byId('sampleSummary').textContent = 'Leitura copiada para o documento. Confira os recortes e selecione as letras para ativar sua caligrafia.';
 };
+function reviewedGlyph(card) {
+  const character = card.dataset.character;
+  const glyph = manualSamples.get(character) ?? automaticSamples.get(character);
+  const width = Number(card.querySelector('[data-adjustment="width"]').value);
+  const baseline = Number(card.querySelector('[data-adjustment="baseline"]').value);
+  if (!baseline && width === 100) return glyph;
+  const image = canvas(Math.max(1, Math.round(glyph.image.width * width / 100)), glyph.image.height);
+  image.getContext('2d').drawImage(glyph.image, 0, 0, image.width, image.height);
+  return {image, baseline: glyph.baseline + image.height * baseline / 100};
+}
+
 byId('sampleGrid').onchange = updateApplyButton;
 byId('applySamples').onclick = () => {
   const checked = [...byId('sampleGrid').querySelectorAll('input:checked')];
@@ -434,15 +496,13 @@ byId('applySamples').onclick = () => {
       label.focus();
       return;
     }
-    const suggested = card.dataset.character;
-    selected.set(character, manualSamples.get(suggested) ?? automaticSamples.get(suggested));
+    selected.set(character, reviewedGlyph(card));
   }
   if (reading) {
     request++;
     stopReading();
   }
   activateGlyphs([...selected]);
-  clearManuscriptReview();
 };
 
 function updateManualCrop() {
@@ -511,8 +571,8 @@ function rotatePhoto(source, angle) {
   return target;
 }
 
-function photoCanvas(image) {
-  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+function photoCanvas(image, maxSide = 1600) {
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
   const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
   source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
   return source;
@@ -527,7 +587,7 @@ function handwritingReader() {
 }
 
 function readManuscript(image, current) {
-  const source = photoCanvas(image);
+  const source = image instanceof HTMLCanvasElement ? image : photoCanvas(image);
   const page = handwriting.prepare(source);
   manuscriptPage = page;
   manuscriptImage = source;
@@ -542,6 +602,7 @@ function readManuscript(image, current) {
     setStatus('Não consegui iniciar ou concluir a leitura. Confira a conexão para baixar o modelo ou use a folha modelo.', 'error');
   };
 
+  byId('goManual').hidden = false;
   reading = true;
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
@@ -592,6 +653,7 @@ function readManuscript(image, current) {
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
         showSampleReview();
+        calibrationEvent('review');
         const message = automaticSamples.size
           ? 'Imagem analisada. Confira os recortes das letras antes de aplicar.'
           : 'Texto reconhecido. Use o recorte manual se quiser adicionar letras desta foto.';
@@ -608,7 +670,9 @@ byId('readAsManuscript').onclick = () => {
   if (!sourceImage) return;
   byId('sourceMode').value = 'manuscript';
   byId('sourceMode').dispatchEvent(new Event('change'));
-  readManuscript(sourceImage, request);
+  captureSource = sourceImage;
+  calibrationEvent('process');
+  readManuscript(captureSource, request);
 };
 
 updateSourceMode();
@@ -643,6 +707,8 @@ async function loadCalibrationPhoto(selected) {
   stopReading();
   clearManuscriptReview();
   byId('alignment').hidden = true;
+  captureSource = undefined;
+  calibrationEvent('capture');
   const manuscript = byId('sourceMode').value === 'manuscript';
   if (!selected.size) {
     setStatus('O arquivo está vazio. Escolha a foto original e tente novamente.', 'error');
@@ -660,18 +726,8 @@ async function loadCalibrationPhoto(selected) {
     }
     quality.textContent = inspectPhoto(image);
     quality.hidden = !quality.textContent;
-    if (manuscript) {
-      readManuscript(image, current);
-      return;
-    }
-    sourceImage = image;
-    const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
-    photo.width  = Math.max(1, Math.round(image.naturalWidth  * scale));
-    photo.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    corners.length = 0;
-    byId('alignment').hidden = false;
-    setStatus('📸 Foto carregada. Marque os quatro cantos da grade da folha modelo.', 'info');
-    showPhoto();
+    captureSource = photoCanvas(image, manuscript ? 1600 : 1800);
+    processCalibration(captureSource, current);
   } catch {
     if (current === request) {
       const message = manuscript ? 'Não consegui abrir ou processar o arquivo. Se for HEIC, PDF ou um arquivo danificado, exporte a página como JPEG ou PNG.' : 'Não consegui abrir a foto. Tente JPEG ou PNG.';
@@ -681,6 +737,30 @@ async function loadCalibrationPhoto(selected) {
     URL.revokeObjectURL(url);
   }
 }
+
+function processCalibration(source, current) {
+  calibrationEvent('process');
+  if (byId('sourceMode').value === 'manuscript') {
+    readManuscript(source, current);
+    return;
+  }
+  sourceImage = source;
+  photo.width = source.width;
+  photo.height = source.height;
+  corners.length = 0;
+  byId('alignment').hidden = false;
+  setStatus('Foto carregada. Marque os quatro cantos da grade da folha modelo.');
+  showPhoto();
+}
+
+byId('rotateCapture').onclick = () => {
+  if (!captureSource) return;
+  const current = ++request;
+  stopReading();
+  clearManuscriptReview();
+  captureSource = rotatePhoto(captureSource, 90);
+  processCalibration(captureSource, current);
+};
 
 for (const id of ['file', 'cameraFile']) {
   byId(id).onchange = event => {
@@ -895,7 +975,11 @@ byId('extract').onclick = () => {
       return;
     }
 
-    activateGlyphs(extracted);
+    automaticSamples = new Map(extracted.map(([character, sample]) => [character, {...sample, suggested: true}]));
+    byId('manuscriptReview').hidden = false;
+    showSampleCards();
+    setStatus('Grade processada. Confira os caracteres antes de aplicar.');
+    calibrationEvent('review');
   });
 };
 
@@ -906,6 +990,8 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   });
   byId('keepSamplesOption').hidden = false;
   byId('saveFontForm').hidden = false;
+  savedFont.onchange();
+  calibrationEvent('finish');
   byId('replacementPanel').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
 
@@ -939,10 +1025,13 @@ function showSavedFonts(selected = savedFont.value) {
   for (const {name} of fonts) savedFont.add(new Option(name, name));
   if (fonts.some(font => font.name === selected)) savedFont.value = selected;
   savedFont.disabled = !fonts.length;
-  loadFont.disabled = !savedFont.value;
+  savedFont.onchange();
 }
 
-savedFont.onchange = () => { loadFont.disabled = !savedFont.value; };
+savedFont.onchange = () => {
+  for (const id of ['loadFont', 'renameFont', 'duplicateFont', 'deleteFont']) byId(id).disabled = !savedFont.value;
+  byId('updateSavedFont').disabled = !savedFont.value || !glyphs.size;
+};
 
 byId('saveFontForm').onsubmit = event => {
   event.preventDefault();
@@ -964,6 +1053,7 @@ byId('saveFontForm').onsubmit = event => {
     rememberFont(name);
     nameInput.value = '';
     fontStatus.textContent = `Fonte “${name}” salva neste navegador.`;
+    byId('calibrationSaveStatus').textContent = fontStatus.textContent;
   } catch {
     fontStatus.textContent = 'Não foi possível salvar. Verifique se o navegador permite armazenar dados e tem espaço disponível.';
   }
@@ -981,6 +1071,8 @@ loadFont.onclick = async () => {
     const samples = await restoreFont(font.samples);
     if (current !== request) return;
     clearManuscriptReview();
+    captureSource = undefined;
+    calibrationEvent('prepare');
     activateGlyphs(samples, false);
     rememberFont(name);
     setStatus(`Fonte “${name}” ativa. Você já pode escrever e exportar.`, 'success');
@@ -989,6 +1081,56 @@ loadFont.onclick = async () => {
     if (current === request) fontStatus.textContent = 'Não foi possível carregar essa fonte.';
   } finally {
     loadFont.disabled = !savedFont.value;
+  }
+};
+
+function changeSavedFont(action) {
+  const name = savedFont.value;
+  const fonts = savedFonts();
+  const font = fonts.find(item => item.name === name);
+  if (!font) return;
+  let nextName = '';
+  let nextFonts = fonts.filter(item => item !== font);
+  if (action === 'delete') {
+    if (!window.confirm(`Excluir a fonte “${name}” da biblioteca deste navegador?`)) return;
+  } else {
+    const answer = window.prompt(action === 'rename' ? 'Novo nome da fonte' : 'Nome da cópia', action === 'rename' ? name : `${name.slice(0, 52)} (cópia)`);
+    if (answer === null) return;
+    nextName = answer.trim().normalize('NFC');
+    if (!nextName || nextName.length > 60 || fonts.some(item => (action !== 'rename' || item !== font)
+      && item.name.toLocaleLowerCase('pt-BR') === nextName.toLocaleLowerCase('pt-BR'))) {
+      fontStatus.textContent = 'Digite um nome único de até 60 caracteres.';
+      return;
+    }
+    if (action === 'duplicate') nextFonts = fonts;
+    nextFonts = [...nextFonts, {...font, name: nextName}];
+  }
+  try {
+    localStorage.setItem(fontLibraryKey, JSON.stringify(nextFonts));
+    showSavedFonts(nextName);
+    if (nextName) rememberFont(nextName);
+    fontStatus.textContent = nextName ? `Fonte “${nextName}” guardada.` : `Fonte “${name}” excluída.`;
+  } catch {
+    fontStatus.textContent = 'Não foi possível atualizar a biblioteca.';
+  }
+}
+
+byId('renameFont').onclick = () => changeSavedFont('rename');
+byId('duplicateFont').onclick = () => changeSavedFont('duplicate');
+byId('deleteFont').onclick = () => changeSavedFont('delete');
+byId('updateSavedFont').onclick = () => {
+  const name = savedFont.value;
+  if (!name || !glyphs.size || !window.confirm(`Substituir as amostras da fonte “${name}” pelas amostras ativas?`)) return;
+  const fonts = savedFonts();
+  const index = fonts.findIndex(font => font.name === name);
+  if (index === -1) return;
+  try {
+    fonts[index] = {...fonts[index], samples: captureFont()};
+    localStorage.setItem(fontLibraryKey, JSON.stringify(fonts));
+    rememberFont(name);
+    fontStatus.textContent = `Amostras da fonte “${name}” atualizadas.`;
+  } catch {
+    fontStatus.textContent = 'Não foi possível atualizar as amostras.';
   }
 };
 

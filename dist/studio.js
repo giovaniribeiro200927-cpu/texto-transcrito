@@ -94,6 +94,7 @@
     digitalizar: ['workspace'],
     step1: ['workspace'],
     step2: ['workspace'],
+    personalizar: ['workspace'],
     documento: ['workspace'],
   };
   const panels = new Set(Object.values(locationPanels).flat());
@@ -186,6 +187,7 @@
         activateGlyphs(samples, false);
       } else {
         glyphs.clear();
+        savedFont.onchange();
         for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
         byId('glyphPreview').hidden = true;
         byId('status').hidden = true;
@@ -193,6 +195,7 @@
       }
       applySettings(project.settings);
       editor.value = project.text;
+      resetTextHistory();
       updateCharCount();
       render();
       projectStatus.textContent = 'Salvo neste navegador.';
@@ -256,6 +259,7 @@
     projectId = undefined;
     projectName.value = '';
     editor.value = '';
+    resetTextHistory();
     updateCharCount();
     render();
     projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
@@ -312,6 +316,11 @@
         document.querySelector(route === 'cadernos' ? '[data-category="paper"]' : '[data-category="all"]').click();
       }
     }
+    byId('workspace').dataset.editorMode = route;
+    for (const link of byId('mobileEditorNav').querySelectorAll('a')) {
+      if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
     byId('scanPanel').hidden = route !== 'digitalizar';
     if (route === 'digitalizar') {
       byId('replacementHint').hidden = false;
@@ -327,11 +336,96 @@
       void startNewProject();
       return;
     }
-    const destination = ['digitalizar', 'step1', 'step2', 'documento'].includes(route)
-      ? byId(route === 'digitalizar' ? 'scanPanel' : route)
+    const mobileEditor = matchMedia('(max-width: 700px)').matches;
+    const destination = ['digitalizar', 'step1', 'step2', 'personalizar', 'documento'].includes(route)
+      ? byId(route === 'digitalizar' ? 'scanPanel'
+        : route === 'personalizar' ? 'step2'
+        : mobileEditor && route === 'documento' && glyphs.size ? 'mobileEditorNav' : route)
       : byId('estudio');
     (destination.hidden ? byId('step1') : destination).scrollIntoView();
   }
+
+  const undo = byId('undoText');
+  const redo = byId('redoText');
+  const importFile = byId('importTextFile');
+  const importStatus = byId('importTextStatus');
+  let textHistory = [editor.value];
+  let textPosition = 0;
+  let editRevision = 0;
+  let importRequest = 0;
+
+  function updateHistoryButtons() {
+    undo.disabled = textPosition === 0;
+    redo.disabled = textPosition === textHistory.length - 1;
+  }
+
+  function resetTextHistory() {
+    textHistory = [editor.value];
+    textPosition = 0;
+    editRevision++;
+    importStatus.textContent = '';
+    updateHistoryButtons();
+  }
+
+  function recordText() {
+    if (editor.value === textHistory[textPosition]) return;
+    textHistory.splice(textPosition + 1);
+    textHistory.push(editor.value);
+    if (textHistory.length > 60) textHistory.shift();
+    textPosition = textHistory.length - 1;
+    editRevision++;
+    updateHistoryButtons();
+  }
+
+  function restoreText(offset) {
+    const target = textPosition + offset;
+    if (target < 0 || target >= textHistory.length) return;
+    textPosition = target;
+    editor.value = textHistory[target];
+    editRevision++;
+    updateHistoryButtons();
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
+  undo.onclick = () => restoreText(-1);
+  redo.onclick = () => restoreText(1);
+  editor.addEventListener('input', recordText);
+  editor.addEventListener('keydown', event => {
+    if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    restoreText(key === 'y' || event.shiftKey ? 1 : -1);
+  });
+  document.addEventListener('traco:draft', recordText);
+
+  byId('importText').onclick = () => importFile.click();
+  importFile.onchange = async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    const current = ++importRequest;
+    const revision = editRevision;
+    try {
+      if (file.size > editor.maxLength * 4 + 3) {
+        importStatus.textContent = 'O arquivo excede o limite de 30.000 caracteres.';
+        return;
+      }
+      const text = (await file.text()).replace(/\r\n?/g, '\n');
+      if (current !== importRequest || revision !== editRevision) return;
+      if (!text.trim() || text.includes('\0') || text.length > editor.maxLength) {
+        importStatus.textContent = 'Escolha um TXT com conteúdo e até 30.000 caracteres.';
+        return;
+      }
+      if (editor.value && editor.value !== text && !window.confirm('Substituir o texto atual pelo conteúdo do arquivo?')) return;
+      editor.value = text;
+      editor.dispatchEvent(new Event('input', {bubbles: true}));
+      importStatus.textContent = 'Texto importado.';
+      location.hash = '#step2';
+    } catch {
+      if (current === importRequest && revision === editRevision) importStatus.textContent = 'Não foi possível abrir o TXT.';
+    }
+  };
 
   byId('skipContent').addEventListener('click', event => {
     event.preventDefault();
@@ -343,6 +437,8 @@
     generation++;
     projectId = undefined;
     projectName.value = '';
+    editRevision++;
+    queueMicrotask(resetTextHistory);
   });
   window.addEventListener('hashchange', routeStudio);
   routeStudio();
