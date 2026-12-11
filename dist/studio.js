@@ -1,0 +1,349 @@
+(() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme-toggle');
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  const themeKey = 'traco.theme.v1';
+  let preferredTheme;
+  try { preferredTheme = localStorage.getItem(themeKey); } catch { /* Storage can be disabled. */ }
+
+  function updateTheme() {
+    const dark = preferredTheme ? preferredTheme === 'dark' : systemTheme.matches;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    for (const button of themeButtons) button.setAttribute('aria-pressed', String(dark));
+  }
+
+  for (const button of themeButtons) button.onclick = () => {
+    preferredTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(themeKey, preferredTheme); } catch { /* The current theme still applies. */ }
+    updateTheme();
+  };
+  systemTheme.addEventListener('change', updateTheme);
+  updateTheme();
+
+  const menus = document.querySelectorAll('[data-menu]');
+  function setMenu(button, expanded) {
+    const menu = byId(button.dataset.menu);
+    button.setAttribute('aria-expanded', String(expanded));
+    if (button.dataset.menu === 'studioNav') {
+      byId('studioLayout').dataset.menu = expanded ? 'expanded' : 'collapsed';
+    } else {
+      menu.classList.toggle('mobile-open', expanded);
+    }
+  }
+  const compact = matchMedia('(max-width: 960px)');
+  const studioMenu = document.querySelector('[data-menu="studioNav"]');
+  function syncMenu() { setMenu(studioMenu, !compact.matches); }
+  compact.addEventListener('change', syncMenu);
+  syncMenu();
+
+  for (const button of menus) button.onclick = () => setMenu(button, button.getAttribute('aria-expanded') !== 'true');
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    for (const button of menus) {
+      const menu = byId(button.dataset.menu);
+      if (button.getAttribute('aria-expanded') === 'true' && (menu.contains(document.activeElement) || button === document.activeElement)) {
+        setMenu(button, false);
+        button.focus();
+      }
+    }
+  });
+
+  const demo = byId('demoText');
+  const demoSamples = new Map();
+  let demoFrame;
+  function paintDemo() {
+    const text = demo.value;
+    const pen = '600 48px Caveat, "Segoe Print", "Comic Sans MS", cursive';
+    const measurement = canvas(1, 1).getContext('2d');
+    measurement.font = pen;
+    for (const character of text.normalize('NFC')) {
+      if (!character.trim() || demoSamples.has(character)) continue;
+      const metrics = measurement.measureText(character);
+      const left = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft));
+      const right = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight));
+      const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
+      const image = canvas(left + right + 4, baseline + Math.ceil(metrics.actualBoundingBoxDescent) + 2);
+      const context = image.getContext('2d');
+      context.font = pen;
+      context.fillText(character, left + 2, baseline);
+      demoSamples.set(character, {image, baseline});
+    }
+    render({target: byId('demoPaper'), text, samples: demoSamples});
+  }
+  demo.addEventListener('input', () => {
+    cancelAnimationFrame(demoFrame);
+    demoFrame = requestAnimationFrame(paintDemo);
+  });
+  paintDemo();
+  document.fonts.load('600 48px Caveat').then(fonts => {
+    if (!fonts.length) return;
+    demoSamples.clear();
+    paintDemo();
+  }).catch(() => { /* The demo uses the local cursive fallback. */ });
+
+  const locationPanels = {
+    studio: ['dashboard', 'projectPanel', 'fontOverview', 'studioGallery'],
+    projetos: ['projectPanel'],
+    fontes: ['fontOverview'],
+    biblioteca: ['studioGallery'],
+    cadernos: ['studioGallery'],
+    historico: ['studioGallery'],
+    configuracoes: ['studioGallery'],
+    ajuda: ['studioHelp'],
+    novo: ['workspace'],
+    digitalizar: ['workspace'],
+    step1: ['workspace'],
+    step2: ['workspace'],
+    documento: ['workspace'],
+  };
+  const panels = new Set(Object.values(locationPanels).flat());
+  const editor = byId('draft');
+  const projectName = byId('projectName');
+  const projectStatus = byId('projectStatus');
+  let projectId;
+  let saveTimer;
+  let loadingProject = false;
+  let projectListRequest = 0;
+  let lastRoute;
+  let generation = 0;
+
+  async function projects(mode, action) {
+    const db = await new Promise((resolve, reject) => {
+      const open = indexedDB.open('traco-projects', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('projects', {keyPath: 'id'});
+      open.onsuccess = () => resolve(open.result);
+      open.onerror = () => reject(open.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const transaction = db.transaction('projects', mode);
+        const result = action(transaction.objectStore('projects'));
+        transaction.oncomplete = () => resolve(result.result);
+        transaction.onabort = transaction.onerror = () => reject(transaction.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function saveProject() {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    if (loadingProject || (!projectId && !editor.value.trim() && !projectName.value.trim())) {
+      projectStatus.textContent = '';
+      return true;
+    }
+    if (!projectId) projectId = crypto.randomUUID();
+    const current = generation;
+    try {
+      const project = {
+        id: projectId,
+        name: projectName.value.trim() || 'Documento sem título',
+        text: editor.value,
+        settings: Object.fromEntries(sheetFields.map(id => [id, byId(id).value])),
+        samples: captureFont(),
+        updated: Date.now(),
+      };
+      await projects('readwrite', store => store.put(project));
+      if (current === generation) projectStatus.textContent = 'Salvo neste navegador.';
+      return true;
+    } catch {
+      if (current === generation) projectStatus.textContent = 'O navegador não conseguiu salvar este projeto.';
+      return false;
+    }
+  }
+
+  function queueSave() {
+    if (loadingProject) return;
+    projectStatus.textContent = 'Salvando…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveProject, 350);
+  }
+
+  editor.addEventListener('input', queueSave);
+  projectName.addEventListener('input', queueSave);
+  for (const field of sheetFields) byId(field).addEventListener('change', () => {
+    if (projectId || editor.value.trim()) queueSave();
+  });
+  document.addEventListener('traco:glyphs', () => {
+    if (projectId || editor.value.trim()) queueSave();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && saveTimer) void saveProject();
+  });
+
+  async function openProject(project) {
+    if (loadingProject) return;
+    if (saveTimer && !await saveProject()) return;
+    loadingProject = true;
+    try {
+      const samples = await restoreFont(project.samples);
+      generation++;
+      projectId = project.id;
+      projectName.value = project.name;
+      clearManuscriptReview();
+      if (samples.length) {
+        activateGlyphs(samples, false);
+      } else {
+        glyphs.clear();
+        for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
+        byId('glyphPreview').hidden = true;
+        byId('status').hidden = true;
+        byId('replacementPanel').hidden = true;
+      }
+      applySettings(project.settings);
+      editor.value = project.text;
+      updateCharCount();
+      render();
+      projectStatus.textContent = 'Salvo neste navegador.';
+      location.hash = glyphs.size ? '#step2' : '#step1';
+    } catch {
+      byId('projectList').prepend(Object.assign(document.createElement('p'), {textContent: 'Este projeto não pôde ser aberto.'}));
+    } finally {
+      loadingProject = false;
+    }
+  }
+
+  async function listProjects() {
+    const list = byId('projectList');
+    const current = ++projectListRequest;
+    if (saveTimer) await saveProject();
+    try {
+      const entries = await projects('readonly', store => store.getAll());
+      if (current !== projectListRequest) return;
+      entries.sort((first, second) => second.updated - first.updated);
+      list.replaceChildren();
+      if (!entries.length) {
+        list.textContent = 'Seus documentos aparecem aqui depois que você nomear um projeto ou começar a escrever.';
+        return;
+      }
+      const recent = lastRoute === 'studio' ? entries.slice(0, 3) : entries;
+      for (const [index, project] of recent.entries()) {
+        const action = document.createElement('button');
+        const date = new Date(project.updated).toLocaleDateString('pt-BR');
+        action.type = 'button';
+        action.textContent = (index === 0 ? 'Continuar · ' : '') + project.name + ' · ' + date;
+        action.onclick = () => openProject(project);
+        list.append(action);
+      }
+    } catch {
+      if (current === projectListRequest) list.textContent = 'O navegador não conseguiu carregar seus projetos.';
+    }
+  }
+
+  function listFonts() {
+    const list = byId('dashboardFonts');
+    list.replaceChildren();
+    for (const font of savedFonts()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = font.name;
+      button.onclick = () => {
+        byId('savedFontPanel').open = true;
+        savedFont.value = font.name;
+        savedFont.onchange();
+        location.hash = '#step1';
+        loadFont.click();
+      };
+      list.append(button);
+    }
+    if (!list.children.length) list.textContent = 'Crie e salve uma caligrafia para encontrá-la aqui.';
+  }
+
+  async function startNewProject() {
+    if (saveTimer && !await saveProject()) return;
+    generation++;
+    projectId = undefined;
+    projectName.value = '';
+    editor.value = '';
+    updateCharCount();
+    render();
+    projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
+    location.hash = glyphs.size ? '#step2' : '#step1';
+  }
+
+  function routeStudio() {
+    const route = location.hash.slice(1);
+    const previousRoute = lastRoute;
+    const active = locationPanels[route];
+    const landing = !active;
+    byId('landing').hidden = !landing;
+    byId('studioLayout').hidden = landing;
+    byId('skipContent').href = landing ? '#landingMain' : '#estudio';
+    for (const id of panels) byId(id).hidden = !active?.includes(id);
+    for (const link of byId('studioNav').querySelectorAll('a')) {
+      if (link.hash === location.hash) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+
+    if (lastRoute !== route) {
+      setMenu(document.querySelector('[data-menu="marketingNav"]'), false);
+      if (compact.matches) setMenu(studioMenu, false);
+    }
+    lastRoute = route;
+    if (landing) {
+      if (route && route !== 'inicio') byId(route)?.scrollIntoView();
+      else window.scrollTo(0, 0);
+      return;
+    }
+    if (!byId('projectPanel').hidden) {
+      byId('projectTitle').textContent = route === 'studio' ? 'Projetos recentes' : 'Meus projetos';
+      void listProjects();
+    }
+    if (!byId('fontOverview').hidden) listFonts();
+
+    const galleryOnly = ['historico', 'configuracoes'].includes(route);
+    byId('studioGallery').querySelector('.lobby-heading').hidden = galleryOnly;
+    byId('studioGallery').querySelector('.lobby-gallery > h2').hidden = galleryOnly;
+    byId('lobbyOptions').hidden = galleryOnly;
+    byId('lobbyEmpty').classList.toggle('hide-gallery-status', galleryOnly);
+    byId('settingsPanel').hidden = route !== 'configuracoes';
+    byId('historyPanel').hidden = route !== 'historico';
+    if (route === 'configuracoes') byId('settingsPanel').open = true;
+    if (route === 'historico') {
+      byId('historyPanel').open = true;
+      void showHistory();
+    } else {
+      byId('historyPanel').open = false;
+    }
+    if (['studio', 'biblioteca', 'cadernos'].includes(route)) {
+      byId('intro-title').textContent = route === 'cadernos' ? 'Modelos de caderno' : 'Biblioteca de modelos';
+      if (route === 'cadernos' || previousRoute === 'cadernos') {
+        document.querySelector(route === 'cadernos' ? '[data-category="paper"]' : '[data-category="all"]').click();
+      }
+    }
+    byId('scanPanel').hidden = route !== 'digitalizar';
+    if (route === 'digitalizar') {
+      byId('replacementHint').hidden = false;
+      byId('replacementPanel').hidden = false;
+      byId('replacementPanel').open = true;
+    }
+    const replacementParent = route === 'digitalizar' ? byId('scanPanel') : byId('editorFields');
+    if (byId('replacementPanel').parentElement !== replacementParent) replacementParent.prepend(byId('replacementPanel'));
+    if (!glyphs.size && route !== 'digitalizar') {
+      byId('replacementPanel').hidden = true;
+    }
+    if (route === 'novo') {
+      void startNewProject();
+      return;
+    }
+    const destination = ['digitalizar', 'step1', 'step2', 'documento'].includes(route)
+      ? byId(route === 'digitalizar' ? 'scanPanel' : route)
+      : byId('estudio');
+    (destination.hidden ? byId('step1') : destination).scrollIntoView();
+  }
+
+  byId('skipContent').addEventListener('click', event => {
+    event.preventDefault();
+    byId(event.currentTarget.hash.slice(1)).focus();
+  });
+  document.addEventListener('traco:draft', queueSave);
+  document.addEventListener('traco:history-open', () => {
+    if (saveTimer) void saveProject();
+    generation++;
+    projectId = undefined;
+    projectName.value = '';
+  });
+  window.addEventListener('hashchange', routeStudio);
+  routeStudio();
+})();

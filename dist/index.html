@@ -3,38 +3,127 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Traço — Estúdio de escrita</title>
-  <meta name="description" content="Transforme seu alfabeto manuscrito em texto personalizado para imprimir.">
+  <title>Traço Studio — Estúdio inteligente de escrita digital</title>
+  <meta name="description" content="Digitalize sua caligrafia e crie documentos manuscritos personalizados no Traço Studio.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="studio.css?v=1">
+  <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=17" defer></script>
+  <script src="app.js?v=18" defer></script>
+  <script src="studio.js?v=1" defer></script>
 </head>
 <body>
 
-<a class="skip-link" href="#estudio">Pular para o estúdio</a>
-<header class="site-header">
-  <div class="shell masthead">
-    <a class="brand" href="#inicio" aria-label="Traço, início">
-      <strong>Traço<span>.</span></strong>
-      <span class="brand-description">Estúdio de escrita</span>
-    </a>
-    <nav aria-label="Navegação do estúdio">
-      <a href="#inicio" aria-current="location">Início</a>
-      <a href="#step1">Caligrafia</a>
-      <a href="#step2" data-requires-handwriting hidden>Escrever</a>
-      <a href="#documento" data-requires-handwriting hidden>Prévia</a>
-    </nav>
-  </div>
-</header>
-
-<main class="shell" id="estudio">
-  <section id="inicio" class="lobby" aria-labelledby="intro-title">
+<a class="skip-link" id="skipContent" href="#landingMain">Pular para o conteúdo</a>
+<div id="landing">
+  <header class="site-header marketing-header">
+    <div class="shell masthead">
+      <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
+      <button type="button" class="menu-toggle" data-menu="marketingNav" aria-controls="marketingNav" aria-expanded="false">Menu</button>
+      <nav id="marketingNav" aria-label="Navegação principal">
+        <a href="#inicio">Início</a><a href="#funcionalidades">Funcionalidades</a>
+        <a href="#como-funciona">Como funciona</a><a href="#modelos">Modelos</a><a href="#sobre">Sobre</a>
+      </nav>
+      <button type="button" class="theme-toggle" aria-pressed="false">Tema escuro</button>
+      <a class="button primary start" href="#studio">Começar gratuitamente</a>
+    </div>
+  </header>
+  <main class="shell marketing" id="landingMain" tabindex="-1">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="product-line">Estúdio inteligente de escrita digital</p>
+        <h1 id="heroTitle">Sua letra. Suas ideias. <em>Infinitas possibilidades.</em></h1>
+        <p>Transforme sua caligrafia em uma experiência digital personalizada. Crie documentos, anotações e textos com sua própria identidade.</p>
+        <div class="actions">
+          <a class="button primary" href="#step1">Criar minha caligrafia</a>
+          <a class="button" href="#demonstracao">Experimentar agora</a>
+        </div>
+      </div>
+      <div class="studio-demo" id="demonstracao">
+        <div class="demo-top"><h2>Do digital ao manuscrito</h2><span>Fonte de exemplo</span></div>
+        <div class="demo-grid">
+          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="6">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
+          <div><p>Prévia manuscrita</p><div id="demoPaper" aria-hidden="true"></div></div>
+        </div>
+        <p class="note">Edite o texto para testar a prévia. Suas fotos são processadas no aparelho.</p>
+      </div>
+    </section>
+    <section class="marketing-section" id="funcionalidades"><h2>Ferramentas para escrever do seu jeito</h2>
+      <div class="feature-grid">
+        <article><h3>Digitalize sua letra</h3><p>Envie uma foto, revise os recortes e salve sua caligrafia para reutilizar.</p><a href="#step1">Criar caligrafia →</a></article>
+        <article><h3>Escreva e personalize</h3><p>Ajuste tinta, espaçamento e papel com a prévia aberta. Exporte em PNG ou imprima em PDF.</p><a href="#step2">Abrir editor →</a></article>
+        <article><h3>Reescreva uma folha</h3><p>Extraia o texto de outra foto, confira a leitura e aplique a sua letra.</p><a href="#digitalizar">Digitalizar texto →</a></article>
+      </div>
+    </section>
+    <section class="marketing-section" id="como-funciona"><h2>Da foto ao documento</h2>
+      <ol class="feature-grid steps"><li><h3>Envie a foto</h3><p>Use um manuscrito legível ou preencha a folha modelo.</p></li>
+      <li><h3>Revise as amostras</h3><p>Confira quais caracteres foram reconhecidos antes de aplicar a letra.</p></li>
+      <li><h3>Escreva e exporte</h3><p>Digite, escolha o papel e salve sua folha.</p></li></ol>
+    </section>
+    <section class="marketing-section" id="modelos"><h2>Escolha seu papel</h2>
+      <div class="feature-grid paper-links">
+        <a class="lobby-option" data-pattern="plain" data-lobby-model="a4" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>A4 lisa</strong></a>
+        <a class="lobby-option" data-pattern="lined" data-lobby-model="college" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Caderno universitário</strong></a>
+        <a class="lobby-option" data-pattern="grid" data-lobby-model="grid" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Papel quadriculado</strong></a>
+      </div><a class="button" href="#biblioteca">Ver biblioteca de modelos</a>
+    </section>
+    <section class="marketing-section about" id="sobre"><h2>Sobre o Traço Studio</h2><p>O Traço reúne digitalização de caligrafia, edição de texto e modelos de papel em um estúdio que você pode usar sem criar uma conta.</p>
+      <h3>Privacidade</h3><p>Fotos, fontes e documentos são tratados no navegador. A primeira leitura de um manuscrito pode baixar modelos de reconhecimento pela internet. As fontes e o histórico ficam no navegador em que foram salvos.</p>
+    </section>
+    <section class="marketing-section faq" id="perguntas"><h2>Perguntas frequentes</h2>
+      <details><summary>Posso testar sem enviar uma foto?</summary><p>Sim. A demonstração aceita seu texto e usa uma fonte de exemplo.</p></details>
+      <details><summary>E se uma letra não for reconhecida?</summary><p>Você pode recortar a letra na foto. A prévia usa uma fonte de apoio para caracteres que ainda não têm amostra.</p></details>
+      <details><summary>Minhas fontes ficam disponíveis em outro dispositivo?</summary><p>As fontes salvas ficam no navegador atual. Limpar os dados do site pode apagar a biblioteca e o histórico.</p></details>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="#inicio">traço<span>.</span> Studio</a><a href="#sobre">Privacidade</a><a href="#ajuda">Ajuda</a></div></footer>
+</div>
+<div id="studioLayout" hidden>
+  <header class="studio-bar">
+    <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
+    <button type="button" class="menu-toggle" data-menu="studioNav" aria-controls="studioNav" aria-expanded="false">Menu do Studio</button>
+    <button type="button" class="theme-toggle" aria-pressed="false">Tema escuro</button>
+  </header>
+  <nav id="studioNav" aria-label="Navegação do Studio">
+    <a class="button primary" href="#novo">Novo projeto</a>
+    <a href="#studio">Visão geral</a><a href="#projetos">Meus projetos</a><a href="#fontes">Minhas caligrafias</a>
+    <a href="#digitalizar">Digitalizar</a><a href="#biblioteca">Biblioteca de modelos</a><a href="#cadernos">Modelos de caderno</a>
+    <a href="#historico">Histórico</a><a href="#configuracoes">Configurações</a><a href="#ajuda">Ajuda</a>
+  </nav>
+  <main class="shell" id="estudio" tabindex="-1">
+    <section id="dashboard" aria-labelledby="dashboardTitle">
+      <div class="dashboard-intro">
+        <p class="product-line">Visão geral</p>
+        <h1 id="dashboardTitle">Seu espaço de escrita</h1>
+        <p>Crie um documento, digitalize sua letra ou comece com um modelo.</p>
+        <a class="button primary" href="#novo">Criar documento</a>
+      </div>
+      <div class="feature-grid quick-actions">
+        <a href="#step1"><strong>Criar caligrafia</strong><span>Digitalize e revise as letras de uma foto</span></a>
+        <a href="#digitalizar"><strong>Importar uma imagem</strong><span>Reconheça o texto de uma folha</span></a>
+        <a href="#biblioteca"><strong>Explorar modelos</strong><span>Escolha o papel do próximo documento</span></a>
+      </div>
+    </section>
+    <section id="projectPanel" class="studio-panel" aria-labelledby="projectTitle" hidden>
+      <h2 id="projectTitle">Meus projetos</h2>
+      <div id="projectList"></div>
+      <p class="note">Os projetos são armazenados neste navegador. O histórico de exportações fica em Histórico.</p>
+    </section>
+    <section id="fontOverview" class="studio-panel" aria-labelledby="fontTitle" hidden>
+      <h2 id="fontTitle">Minhas caligrafias</h2>
+      <div id="dashboardFonts"></div>
+      <a class="button" href="#step1">Gerenciar caligrafias</a>
+    </section>
+    <section id="studioHelp" class="studio-panel" aria-labelledby="helpTitle" hidden>
+      <h2 id="helpTitle">Ajuda</h2><p>Crie uma caligrafia a partir de uma foto ou carregue uma fonte salva. Depois, escreva e confira o resultado na prévia.</p><a href="#perguntas">Perguntas frequentes</a>
+    </section>
+  <section id="studioGallery" class="lobby" aria-labelledby="intro-title">
     <div class="lobby-heading">
-      <h1 id="intro-title">Explore os modelos</h1>
+      <h2 id="intro-title">Biblioteca de modelos</h2>
       <label class="model-search">
         <span>Buscar modelos</span>
         <input id="lobbySearch" type="search" placeholder="Ex.: caderno pautado">
@@ -90,7 +179,7 @@
         </a>
       </div>
       <p id="lobbyEmpty" role="status" hidden>Nenhum modelo encontrado.</p>
-      <details class="lobby-panel">
+      <details class="lobby-panel" id="settingsPanel">
         <summary>Configurações</summary>
         <form id="defaultSettings">
           <p>Escolha os ajustes iniciais do editor neste navegador.</p>
@@ -112,6 +201,12 @@
   </section>
 
   <div class="workspace" id="workspace" hidden>
+    <section class="studio-panel scan-panel" id="scanPanel" hidden aria-label="Digitalização de texto"><h2>Digitalizar texto</h2></section>
+    <div class="editor-bar" aria-label="Projeto atual">
+      <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
+      <p id="projectStatus" class="note" role="status"></p>
+      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
+    </div>
   <!-- Coluna esquerda: controles -->
   <div class="controls">
 
@@ -144,11 +239,15 @@
           Fotografe a página de frente, com boa luz. A leitura é feita no aparelho.
         </p>
 
-        <div class="actions">
+        <div class="actions capture-zone" id="captureZone">
           <button id="template" type="button" hidden>Baixar folha modelo</button>
           <label class="button primary" for="file" id="uploadLabel">Enviar foto do caderno</label>
           <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
           <input class="file" id="file" type="file" accept="image/*">
+          <label class="button" for="cameraFile">Usar câmera</label>
+          <input class="file" id="cameraFile" type="file" accept="image/*" capture="environment">
+          <p class="note capture-note">Você também pode arrastar uma foto para cá.</p>
+          <p class="note capture-note" id="photoQuality" role="status" hidden></p>
         </div>
 
         <details class="manual-samples" id="savedFontPanel">
@@ -253,10 +352,10 @@
           <h2>Editor de texto</h2>
         </div>
       </div>
-      <div class="step-body">
+      <div class="step-body" id="editorFields">
         <details class="manual-samples" id="replacementPanel" hidden>
           <summary>Substituir texto de uma imagem</summary>
-          <p class="step-desc">Envie a folha que contém o texto. O Traço monta uma nova folha com a sua caligrafia.</p>
+          <p class="step-desc">Envie a folha que contém o texto e revise a leitura. Para recriar a folha, aplique uma caligrafia no Studio.</p>
           <div class="actions">
             <label for="replacementFile" class="button primary">Enviar folha para reescrever</label>
             <input id="replacementFile" class="file" type="file" accept="image/*">
@@ -371,13 +470,6 @@
   </div>
 </main>
 
-<!-- ───── Footer ───── -->
-<footer class="site-footer">
-  <div class="shell footer-inner">
-    <span class="footer-logo">Traço.</span>
-    <span>As fotos são processadas no seu aparelho.</span>
-  </div>
-</footer>
-
+</div>
 </body>
 </html>

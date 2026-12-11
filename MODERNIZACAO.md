@@ -1,0 +1,47 @@
+# Modernização do Traço Studio
+
+## Estado inicial
+
+A revisão partiu da versão `cf2d5a602cc87dd870fc6fbf604f89843888b7f5`. O repositório distribui cinco arquivos em `dist/`. HTML e CSS estruturam a interface, JavaScript controla o fluxo, Canvas produz as páginas, e um Web Worker carrega o ONNX Runtime Web e os modelos PaddleOCR Latin sob demanda. A publicação atual serve os arquivos estáticos. O repositório não traz manifesto npm, processo de compilação ou suíte automatizada.
+
+| Área | Diagnóstico |
+| --- | --- |
+| Caligrafia | A foto é processada no aparelho. Há leitura com rotações e correções de contraste, folhas de calibração alfabética e matemática, seleção de amostras e recorte manual. O reconhecimento pode errar palavras ou oferecer poucos glifos em cursiva e imagens de baixa qualidade. |
+| Documento | Até 30.000 caracteres, modelos de papel, ajuste de tinta e espaçamento, fonte de apoio, prévia paginada, PNG da primeira página e PDF pela impressão do navegador. A renderização cria canvases de todas as páginas e pode aumentar consumo de memória em documentos longos. |
+| Navegação | O lobby, a busca, as preferências e o histórico dividiam a entrada. Editor e prévia apareciam após ativar uma caligrafia. Em telas pequenas, cabeçalho e galeria usavam múltiplas linhas ou rolagem interna. |
+| Dados | A biblioteca, os padrões e o histórico de fontes ficam no localStorage. O IndexedDB guarda até dez folhas exportadas. A versão inicial não persistia cada documento editado. Limpar os dados do site ou trocar de origem torna esses dados indisponíveis. |
+| Segurança e dependências | A revisão do código-fonte não encontrou credenciais privadas. As amostras e documentos não são enviados ao serviço de OCR. Fonts, runtime e pesos dependem de origens externas. O repositório não define cabeçalhos de segurança. A política CSP e o fornecimento dos modelos exigem validação no host antes de uma publicação. |
+| Manutenção | O app concentra navegação, captura, armazenamento e renderização em um arquivo e repete parte da criação de canvases e da lógica de restauração. Separar por responsabilidade reduz o risco de regressão sem trocar o formato dos dados. |
+
+### Verificação antes da primeira alteração
+
+- Sintaxe verificada nos três scripts existentes com `node --check`.
+- Galeria, filtros, navegação móvel, preferências e reabertura do histórico verificadas pelos roteiros de navegador disponíveis no ambiente.
+- O roteiro antigo de reescrita venceu o tempo de espera procurando um link chamado “Substituir texto”. Na versão de referência o link chama “Reescrever uma folha”. O servidor de teste também retornou 404 para o favicon ausente.
+
+## Fase 1
+
+A página pública usa hashes para suas seções e o Studio usa rotas próprias no mesmo arquivo estático. `#step1`, `#step2` e `#documento` permanecem disponíveis. `studio.css` define tokens de interface e temas. `studio.js` concentra a navegação, a demonstração e o painel de trabalho. A demonstração passa amostras tipográficas próprias ao renderizador Canvas e não altera o documento real.
+
+O salvamento básico de projetos foi antecipado para alimentar o dashboard. O banco independente `traco-projects` v1 guarda nome, texto, parâmetros de layout e amostras. As chaves preexistentes e o banco de histórico mantêm os formatos e nomes originais. O fluxo de digitalização permite enviar e revisar uma imagem antes de ativar uma fonte. O editor manuscrito mantém a ativação da fonte como requisito.
+
+### Desenvolvimento local
+
+Sirva `dist/` com um servidor HTTP estático. A captura de fotos, o IndexedDB e a exportação devem ser validados no navegador. Os scripts podem ser verificados com `node --check`. Não há etapa de build entre os arquivos de distribuição e o servidor.
+
+### Ordem das próximas entregas
+
+1. Completar o assistente de captura e revisão, com rotação e recorte orientados, indicadores e administração de fontes. Ampliar as opções do editor e o gerenciamento de documentos.
+2. Implementar cadernos com páginas persistidas, variantes de caligrafia reproduzíveis e fórmulas que usem o mesmo fluxo de prévia e exportação. A navegação atual de cadernos mostra os modelos de papel disponíveis.
+3. Validar PDF e exportações vetoriais com amostras reais. Avaliar fontes instaláveis somente após validar vetorização, métricas e qualidade.
+4. Acrescentar backup, recuperação, políticas de atualização, SEO e PWA. Testar cache e offline com e sem os modelos de OCR já carregados. Rever dependências, a CSP no host e navegadores fora do Chromium antes de publicar.
+
+### Incremento da Fase 2 já disponível
+
+A captura aceita o seletor de arquivos, o botão de câmera traseira nos navegadores que oferecem esse recurso e arrastar uma imagem. A validação mantém os limites de resolução do fluxo anterior e acrescenta avisos de baixa resolução, iluminação insuficiente e pouco contraste. Os avisos orientam o usuário e permitem continuar. O assistente completo de cinco etapas, PDF de calibração e edição avançada de glifos continuam na próxima entrega.
+
+### Testes desta entrega
+
+`tests/studio-smoke.cjs` usa Playwright e Chromium já instalados no ambiente de teste. Execute `node tests/studio-smoke.cjs`. Defina `TRACO_CHROMIUM` se precisar usar um executável Chromium específico. O teste cobre a página inicial, demonstração, temas, navegação, Captura, IndexedDB de projetos, fontes, histórico, PNG, geração de PDF pelo Chromium e estilos de impressão e larguras entre 320 e 2.560 pixels. A captura pela câmera física deve ser validada em um aparelho móvel.
+
+O teste separado de reescrita processou uma imagem em inglês com o OCR carregado no navegador e verificou revisão, reaplicação e exportação em PNG. A qualidade de leitura de manuscritos pessoais em português continua dependente do modelo e da qualidade da foto.

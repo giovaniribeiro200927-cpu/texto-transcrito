@@ -1,38 +1,8 @@
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 const byId = id => document.getElementById(id);
 
-const studioLinks = document.querySelectorAll('.masthead nav a');
-
-function markStudioSection() {
-  const section = [...studioLinks].find(link => !link.hidden && link.hash === location.hash);
-  for (const link of studioLinks) {
-    if (link === (section ?? studioLinks[0])) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  }
-}
-
-function showStudioRoute() {
-  const hash = location.hash;
-  const atStudio = ['#step1', '#step2', '#documento'].includes(hash);
-  const workspace = byId('workspace');
-  const changed = workspace.hidden === atStudio;
-  byId('inicio').hidden = atStudio;
-  workspace.hidden = !atStudio;
-  markStudioSection();
-
-  if (changed && atStudio) {
-    const target = byId(hash.slice(1));
-    (target.hidden ? byId('step1') : target).scrollIntoView();
-  } else if (changed) {
-    byId("inicio").scrollIntoView();
-  }
-}
-
-window.addEventListener('hashchange', showStudioRoute);
-showStudioRoute();
-
-byId('inicio').addEventListener('click', event => {
-  const link = event.target.closest('a');
+document.addEventListener('click', event => {
+  const link = event.target.closest('.lobby-option');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const replacement = link.id === 'replaceEntry';
   byId('replacementHint').hidden = !replacement;
@@ -56,7 +26,7 @@ byId('inicio').addEventListener('click', event => {
 
 const lobbySearch = byId('lobbySearch');
 const lobbyFilters = document.querySelectorAll('.lobby-filters button');
-const lobbyCards = document.querySelectorAll('.lobby-option');
+const lobbyCards = document.querySelectorAll('#lobbyOptions .lobby-option');
 let lobbyCategory = 'all';
 
 function searchKey(value) {
@@ -444,6 +414,7 @@ byId('copyTranscription').onclick = () => {
   draft.value = (previous + transcription).slice(0, draft.maxLength);
   updateCharCount();
   render();
+  document.dispatchEvent(new Event('traco:draft'));
   byId('copyTranscription').disabled = true;
   byId('sampleSummary').textContent = 'Leitura copiada para o documento. Confira os recortes e selecione as letras para ativar sua caligrafia.';
 };
@@ -643,10 +614,31 @@ byId('readAsManuscript').onclick = () => {
 updateSourceMode();
 
 // ─── Carregar foto ────────────────────────────────────────────────────────────
-byId('file').onchange = async event => {
-  const selected = event.target.files[0];
+function inspectPhoto(image) {
+  const hints = [];
+  if (Math.min(image.naturalWidth, image.naturalHeight) < 480) {
+    hints.push('A foto tem baixa resolução. Uma imagem maior pode melhorar a leitura de letras pequenas.');
+  }
+  const scale = 128 / Math.max(image.naturalWidth, image.naturalHeight);
+  const thumbnail = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
+  const context = thumbnail.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+  context.drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+  const {data} = context.getImageData(0, 0, thumbnail.width, thumbnail.height);
+  const values = [];
+  for (let i = 0; i < data.length; i += 4) values.push(.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]);
+  values.sort((first, second) => first - second);
+  const sample = quantile => values[Math.floor((values.length - 1) * quantile)];
+  if (sample(.85) < 112) hints.push('A foto parece escura. Se puder, refaça com luz uniforme.');
+  else if (sample(.95) - sample(.03) < 32) hints.push('O texto tem pouco contraste. Tente melhorar a iluminação e mantenha a câmera firme.');
+  return hints.join(' ');
+}
+
+async function loadCalibrationPhoto(selected) {
   if (!selected) return;
-  event.target.value = '';
+  const quality = byId('photoQuality');
+  quality.hidden = true;
   const current = ++request;
   stopReading();
   clearManuscriptReview();
@@ -666,6 +658,8 @@ byId('file').onchange = async event => {
       setStatus('A imagem é pequena demais para distinguir as letras. Envie a foto original ou um recorte maior.', 'error');
       return;
     }
+    quality.textContent = inspectPhoto(image);
+    quality.hidden = !quality.textContent;
     if (manuscript) {
       readManuscript(image, current);
       return;
@@ -686,7 +680,32 @@ byId('file').onchange = async event => {
   } finally {
     URL.revokeObjectURL(url);
   }
-};
+}
+
+for (const id of ['file', 'cameraFile']) {
+  byId(id).onchange = event => {
+    const selected = event.target.files[0];
+    event.target.value = '';
+    void loadCalibrationPhoto(selected);
+  };
+}
+
+const captureZone = byId('captureZone');
+captureZone.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  captureZone.classList.add('dragging');
+});
+captureZone.addEventListener('dragleave', event => {
+  if (!captureZone.contains(event.relatedTarget)) captureZone.classList.remove('dragging');
+});
+captureZone.addEventListener('drop', event => {
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault();
+  captureZone.classList.remove('dragging');
+  if (event.dataTransfer.files.length === 1) void loadCalibrationPhoto(event.dataTransfer.files[0]);
+  else setStatus('Envie apenas uma foto por vez.', 'error');
+});
 
 // ─── Marcar cantos ────────────────────────────────────────────────────────────
 photo.onclick = event => {
@@ -889,7 +908,7 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   byId('saveFontForm').hidden = false;
   byId('replacementPanel').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
-  markStudioSection();
+
 
   byId('alignment').hidden = true;
   const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
@@ -897,6 +916,7 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   setStepDone('step1', 'badge1');
   showGlyphPreview();
   render();
+  document.dispatchEvent(new Event('traco:glyphs'));
 }
 
 const fontLibraryKey = 'traco.font-library.v1';
@@ -905,7 +925,12 @@ const fontStatus = byId('fontStatus');
 const loadFont = byId('loadFont');
 
 function savedFonts() {
-  return JSON.parse(localStorage.getItem(fontLibraryKey) ?? '[]');
+  try {
+    const fonts = JSON.parse(localStorage.getItem(fontLibraryKey) ?? '[]');
+    return Array.isArray(fonts) ? fonts.filter(font => typeof font?.name === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function showSavedFonts(selected = savedFont.value) {
@@ -1038,35 +1063,36 @@ function evenInk(source, ink) {
   return image;
 }
 
-function render() {
-  if (!glyphs.size) return;
-  const pages      = byId('pages');
+function render(demo) {
+  if (!demo && !glyphs.size) return;
+  const pages = demo?.target ?? byId('pages');
+  const samples = demo?.samples ?? glyphs;
   pages.replaceChildren();
 
-  const size       = Number(byId('size').value);
-  const paperStyle = byId('paper').value;
-  const model = pageModels[byId('pageModel').value] ?? pageModels.a4;
+  const size       = demo ? 25 : Number(byId('size').value);
+  const paperStyle = demo ? 'lined' : byId('paper').value;
+  const model = demo ? {width: 90, height: 62, margin: 7} : pageModels[byId('pageModel').value] ?? pageModels.a4;
   const {width, height} = model;
-  byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
+  if (!demo) byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
   pages.style.setProperty('--print-width', `${width}mm`);
   pages.style.setProperty('--print-height', `${height}mm`);
-  const inkKey     = byId('inkColor').value;
-  const paperKey   = byId('paperColor').value;
+  const inkKey = demo ? 'navy' : byId('inkColor').value;
+  const paperKey = demo ? 'cream' : byId('paperColor').value;
 
   const bgColor    = paperColors[paperKey]  ?? '#fffefa';
   const rulerColor = lineColors[paperKey]   ?? '#dee4ef';
   const inkHex     = inkColors[inkKey]      ?? inkColors.navy;
   const inkCSS     = `rgb(${inkHex.join(',')})`;
 
-  const line       = size * Number(byId('lineSpacing').value);
-  const letterGap  = size * Number(byId('letterSpacing').value);
+  const line       = size * (demo ? 1.38 : Number(byId('lineSpacing').value));
+  const letterGap  = size * (demo ? 0 : Number(byId('letterSpacing').value));
   const missing    = new Set();
   const margin     = Math.round(model.margin * 96 / 25.4);
   const pageWidth  = Math.round(width * 96 / 25.4);
   const pageHeight = Math.round(height * 96 / 25.4);
   const limit      = pageWidth - margin;
   const sampleScale = size * .9 / (cellHeight - labelHeight - 8);
-  const ascents = [...glyphs]
+  const ascents = [...samples]
     .filter(([character, glyph]) => /^[aceimnorsuvwxz]$/u.test(character) && glyph.baseline > 0)
     .map(([, glyph]) => glyph.baseline * sampleScale)
     .sort((a, b) => a - b);
@@ -1136,7 +1162,7 @@ function render() {
   }
 
   function metrics(character) {
-    const glyph = glyphs.get(character);
+    const glyph = samples.get(character);
     if (!glyph) {
       return { width: Math.max(size * .25, ctx.measureText(character).width) + size * .045 };
     }
@@ -1147,7 +1173,7 @@ function render() {
 
   newPage();
 
-  const draft = byId('draft').value.normalize('NFC').replaceAll('\t', '    ');
+  const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
   for (const token of draft.match(/\n|[^\S\n]+|\S+/gu) ?? []) {
     if (token === '\n') { nextLine(); continue; }
     const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));
@@ -1168,6 +1194,7 @@ function render() {
     }
   }
 
+  if (demo) return;
   const count = pages.children.length;
   byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
   byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
@@ -1180,7 +1207,7 @@ function render() {
 let renderFrame;
 function scheduleRender() {
   cancelAnimationFrame(renderFrame);
-  renderFrame = requestAnimationFrame(render);
+  renderFrame = requestAnimationFrame(() => render());
 }
 byId('draft').oninput      = scheduleRender;
 byId('size').onchange      = scheduleRender;
@@ -1262,7 +1289,9 @@ byId('useReplacementText').onclick = () => {
   draft.value = replacementText.value.slice(0, draft.maxLength);
   updateCharCount();
   render();
-  draft.focus();
+  document.dispatchEvent(new Event('traco:draft'));
+  location.hash = glyphs.size ? '#step2' : '#step1';
+  if (glyphs.size && !draft.closest('[hidden]')) draft.focus();
 };
 
 const settingsKey = 'traco.defaults.v1';
@@ -1402,6 +1431,7 @@ async function reopenSheet(sheet) {
   try {
     const samples = await restoreFont(sheet.samples);
     if (current !== request) return;
+    document.dispatchEvent(new Event('traco:history-open'));
     clearManuscriptReview();
     applySettings(sheet.settings);
     draft.value = sheet.text;
@@ -1414,7 +1444,7 @@ async function reopenSheet(sheet) {
 }
 
 async function showHistory() {
-  if (!byId('historyPanel').open || byId('inicio').hidden) return;
+  if (!byId('historyPanel').open || byId('studioGallery').hidden) return;
   const fonts = byId('recentFonts');
   const sheets = byId('recentSheets');
   try {
