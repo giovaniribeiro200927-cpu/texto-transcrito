@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=16" defer></script>
+  <script src="app.js?v=17" defer></script>
 </head>
 <body>
 
@@ -90,6 +90,24 @@
         </a>
       </div>
       <p id="lobbyEmpty" role="status" hidden>Nenhum modelo encontrado.</p>
+      <details class="lobby-panel">
+        <summary>Configurações</summary>
+        <form id="defaultSettings">
+          <p>Escolha os ajustes iniciais do editor neste navegador.</p>
+          <div id="defaultControls" class="settings"></div>
+          <button type="submit">Salvar como padrão</button>
+          <p id="settingsStatus" role="status"></p>
+        </form>
+      </details>
+      <details class="lobby-panel" id="historyPanel">
+        <summary>Histórico</summary>
+        <h3>Fontes recentes</h3>
+        <div id="recentFonts" class="lobby-history"></div>
+        <h3>Folhas recentes</h3>
+        <p>Até 10 folhas exportadas ou enviadas para impressão ficam neste navegador.</p>
+        <div id="recentSheets" class="lobby-history"></div>
+        <p id="historyStatus" role="status"></p>
+      </details>
     </div>
   </section>
 

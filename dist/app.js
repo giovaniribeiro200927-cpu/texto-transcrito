@@ -933,10 +933,10 @@ byId('saveFontForm').onsubmit = event => {
       fontStatus.textContent = 'Já existe uma fonte com esse nome. Escolha outro nome para guardar as duas.';
       return;
     }
-    const samples = [...glyphs].map(([character, {image, baseline}]) =>
-      ({character, baseline, png: image.toDataURL()}));
+    const samples = captureFont();
     localStorage.setItem(fontLibraryKey, JSON.stringify([...fonts, {name, samples}]));
     showSavedFonts(name);
+    rememberFont(name);
     nameInput.value = '';
     fontStatus.textContent = `Fonte “${name}” salva neste navegador.`;
   } catch {
@@ -953,17 +953,11 @@ loadFont.onclick = async () => {
   try {
     const font = savedFonts().find(item => item.name === name);
     if (!font?.samples.length) throw new Error('Fonte indisponível');
-    const samples = await Promise.all(font.samples.map(async ({character, baseline, png}) => {
-      const source = new Image();
-      source.src = png;
-      await source.decode();
-      const image = canvas(source.naturalWidth, source.naturalHeight);
-      image.getContext('2d').drawImage(source, 0, 0);
-      return [character, {image, baseline}];
-    }));
+    const samples = await restoreFont(font.samples);
     if (current !== request) return;
     clearManuscriptReview();
     activateGlyphs(samples, false);
+    rememberFont(name);
     setStatus(`Fonte “${name}” ativa. Você já pode escrever e exportar.`, 'success');
     fontStatus.textContent = `Fonte “${name}” carregada.`;
   } catch {
@@ -1271,12 +1265,201 @@ byId('useReplacementText').onclick = () => {
   draft.focus();
 };
 
+const settingsKey = 'traco.defaults.v1';
+const recentFontsKey = 'traco.recent-fonts.v1';
+const defaultFields = [
+  ['pageModel', 'Modelo de página'],
+  ['inkColor', 'Cor da tinta'],
+  ['lineSpacing', 'Entre linhas'],
+  ['letterSpacing', 'Entre letras'],
+];
+const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing'];
+const historyStatus = byId('historyStatus');
+
+function captureFont() {
+  return [...glyphs].map(([character, {image, baseline}]) =>
+    ({character, baseline, png: image.toDataURL()}));
+}
+
+function restoreFont(samples) {
+  return Promise.all(samples.map(async ({character, baseline, png}) => {
+    const source = new Image();
+    source.src = png;
+    await source.decode();
+    const image = canvas(source.naturalWidth, source.naturalHeight);
+    image.getContext('2d').drawImage(source, 0, 0);
+    return [character, {image, baseline}];
+  }));
+}
+
+function applySettings(settings) {
+  for (const id of sheetFields) {
+    const select = byId(id);
+    if ([...select.options].some(option => option.value === settings[id])) select.value = settings[id];
+  }
+  if (!settings.paper && settings.pageModel && pageModels[settings.pageModel]) {
+    byId('paper').value = pageModels[settings.pageModel].ruling;
+  }
+}
+
+try {
+  applySettings(JSON.parse(localStorage.getItem(settingsKey) ?? '{}'));
+} catch {
+  byId('settingsStatus').textContent = 'Os ajustes padrão não puderam ser carregados.';
+}
+
+for (const [id, label] of defaultFields) {
+  const field = document.createElement('label');
+  const caption = document.createElement('span');
+  caption.className = 'settings-label';
+  caption.textContent = label;
+  const select = byId(id).cloneNode(true);
+  select.id = `default-${id}`;
+  select.value = byId(id).value;
+  field.append(caption, select);
+  byId('defaultControls').append(field);
+}
+
+byId('defaultSettings').onsubmit = event => {
+  event.preventDefault();
+  const settings = Object.fromEntries(defaultFields.map(([id]) => [id, byId(`default-${id}`).value]));
+  try {
+    localStorage.setItem(settingsKey, JSON.stringify(settings));
+    applySettings(settings);
+    render();
+    byId('settingsStatus').textContent = 'Ajustes padrão salvos.';
+  } catch {
+    byId('settingsStatus').textContent = 'O navegador não conseguiu salvar os ajustes.';
+  }
+};
+
+function rememberFont(name) {
+  try {
+    const recent = JSON.parse(localStorage.getItem(recentFontsKey) ?? '[]');
+    localStorage.setItem(recentFontsKey, JSON.stringify([name, ...recent.filter(item => item !== name)].slice(0, 10)));
+  } catch {
+    historyStatus.textContent = 'O navegador não conseguiu atualizar o histórico de fontes.';
+  }
+}
+
+function openSheetDatabase() {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('traco-history', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('sheets', {keyPath: 'id', autoIncrement: true});
+    open.onsuccess = () => resolve(open.result);
+    open.onerror = () => reject(open.error);
+  });
+}
+
+async function sheetHistory(mode, operation) {
+  const db = await openSheetDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('sheets', mode);
+      const store = tx.objectStore('sheets');
+      const result = operation(store);
+      tx.oncomplete = () => resolve(result.result);
+      tx.onabort = tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function rememberSheet(format) {
+  const text = byId('draft').value;
+  if (!text.trim() || !glyphs.size) return;
+  try {
+    const settings = Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
+    const sheet = {text, settings, samples: captureFont(), format, created: Date.now()};
+    await sheetHistory('readwrite', store => {
+      const add = store.add(sheet);
+      const keys = store.getAllKeys();
+      keys.onsuccess = () => {
+        for (const key of keys.result.slice(0, -10)) store.delete(key);
+      };
+      return add;
+    });
+  } catch {
+    byId('fontStatus').textContent = 'A folha não pôde ser guardada no histórico.';
+    historyStatus.textContent = 'A folha não pôde ser guardada no histórico.';
+  }
+}
+
+function historyButton(container, label, action) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.onclick = action;
+  container.append(button);
+}
+
+async function reopenSheet(sheet) {
+  const draft = byId('draft');
+  if (draft.value.trim() && draft.value !== sheet.text && !window.confirm('Abrir esta folha e substituir o texto atual do editor?')) return;
+  const current = ++request;
+  stopReading();
+  try {
+    const samples = await restoreFont(sheet.samples);
+    if (current !== request) return;
+    clearManuscriptReview();
+    applySettings(sheet.settings);
+    draft.value = sheet.text;
+    updateCharCount();
+    activateGlyphs(samples, false);
+    location.hash = '#step2';
+  } catch {
+    historyStatus.textContent = 'Não foi possível reabrir esta folha.';
+  }
+}
+
+async function showHistory() {
+  if (!byId('historyPanel').open || byId('inicio').hidden) return;
+  const fonts = byId('recentFonts');
+  const sheets = byId('recentSheets');
+  try {
+    const names = JSON.parse(localStorage.getItem(recentFontsKey) ?? '[]');
+    const available = new Set(savedFonts().map(font => font.name));
+    fonts.replaceChildren();
+    for (const name of names.filter(name => available.has(name))) {
+      historyButton(fonts, name, () => {
+        byId('savedFontPanel').open = true;
+        savedFont.value = name;
+        savedFont.onchange();
+        location.hash = '#step1';
+        loadFont.click();
+      });
+    }
+    if (!fonts.children.length) fonts.textContent = 'Nenhuma fonte usada recentemente.';
+  } catch {
+    fonts.textContent = 'Não foi possível carregar as fontes recentes.';
+  }
+
+  try {
+    const entries = await sheetHistory('readonly', store => store.getAll());
+    sheets.replaceChildren();
+    for (const sheet of entries.reverse()) {
+      const title = sheet.text.trim().replace(/\s+/gu, ' ').slice(0, 48);
+      const date = new Date(sheet.created).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'});
+      historyButton(sheets, `${title} · ${sheet.format} · ${date}`, () => reopenSheet(sheet));
+    }
+    if (!sheets.children.length) sheets.textContent = 'Nenhuma folha recente.';
+  } catch {
+    sheets.textContent = 'Não foi possível carregar as folhas recentes.';
+  }
+}
+
+byId('historyPanel').addEventListener('toggle', showHistory);
+window.addEventListener('hashchange', showHistory);
+
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick = () => {
   render();
   download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
+  rememberSheet('PNG');
 };
 byId('print').onclick = () => {
   render();
+  rememberSheet('Impressão');
   window.print();
 };
