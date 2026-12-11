@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="style.css?v=6">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=11" defer></script>
+  <script src="app.js?v=12" defer></script>
 </head>
 <body>
 
@@ -202,15 +202,6 @@
             </select>
           </label>
           <label>
-            <span class="settings-label">Tipo de folha</span>
-            <select id="paper">
-              <option value="lined">Pautada</option>
-              <option value="plain" selected>Lisa</option>
-              <option value="grid">Quadriculada</option>
-              <option value="dots">Pontilhada</option>
-            </select>
-          </label>
-          <label>
             <span class="settings-label">Cor da tinta</span>
             <select id="inkColor">
               <option value="navy">Azul escuro</option>
@@ -219,6 +210,35 @@
               <option value="indigo">Índigo</option>
               <option value="darkgreen">Verde escuro</option>
               <option value="maroon">Vinho</option>
+            </select>
+          </label>
+        </div>
+        <details class="manual-samples">
+          <summary>Espaçamento e papel</summary>
+          <div class="settings">
+            <label>
+              <span class="settings-label">Entre linhas</span>
+              <select id="lineSpacing">
+                <option value="1.5">Compacto</option>
+                <option value="1.95" selected>Normal</option>
+                <option value="2.4">Amplo</option>
+              </select>
+            </label>
+            <label>
+              <span class="settings-label">Entre letras</span>
+              <select id="letterSpacing">
+                <option value="-0.035">Compacto</option>
+                <option value="0" selected>Normal</option>
+                <option value="0.10">Amplo</option>
+              </select>
+            </label>
+          <label>
+            <span class="settings-label">Tipo de folha</span>
+            <select id="paper">
+              <option value="lined">Pautada</option>
+              <option value="plain" selected>Lisa</option>
+              <option value="grid">Quadriculada</option>
+              <option value="dots">Pontilhada</option>
             </select>
           </label>
           <label>
@@ -231,7 +251,8 @@
               <option value="lightgreen">Verde claro</option>
             </select>
           </label>
-        </div>
+          </div>
+        </details>
       </div>
     </div>
 

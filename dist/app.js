@@ -909,6 +909,43 @@ const pageModels = {
   dots: {label: 'Pontilhado', width: 148, height: 210, ruling: 'dots', margin: 15},
 };
 
+const renderedInk = new WeakMap();
+
+function evenInk(source, ink) {
+  const previous = renderedInk.get(source);
+  if (previous?.ink === ink) return previous.image;
+
+  const image = canvas(source.width, source.height);
+  const ctx = image.getContext('2d');
+  ctx.drawImage(source, 0, 0);
+  const pixels = ctx.getImageData(0, 0, image.width, image.height);
+  const data = pixels.data;
+  const histogram = new Uint32Array(256);
+  let count = 0;
+  for (let i = 3; i < data.length; i += 4) {
+    if (data[i] < 8) continue;
+    histogram[data[i]]++;
+    count++;
+  }
+
+  // Equaliza os traços principais e conserva a transparência das bordas.
+  let reference = 255;
+  let remaining = Math.ceil(count * .20);
+  while (reference > 8 && remaining > histogram[reference]) {
+    remaining -= histogram[reference--];
+  }
+  const gain = 255 / reference;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = ink[0];
+    data[i + 1] = ink[1];
+    data[i + 2] = ink[2];
+    data[i + 3] *= gain;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  renderedInk.set(source, {ink, image});
+  return image;
+}
+
 function render() {
   if (!glyphs.size) return;
   const pages      = byId('pages');
@@ -929,7 +966,8 @@ function render() {
   const inkHex     = inkColors[inkKey]      ?? inkColors.navy;
   const inkCSS     = `rgb(${inkHex.join(',')})`;
 
-  const line       = size * 1.95;
+  const line       = size * Number(byId('lineSpacing').value);
+  const letterGap  = size * Number(byId('letterSpacing').value);
   const missing    = new Set();
   const margin     = Math.round(model.margin * 96 / 25.4);
   const pageWidth  = Math.round(width * 96 / 25.4);
@@ -1012,7 +1050,7 @@ function render() {
     }
     const height = glyph.image.height * sampleScale;
     const width = glyph.image.width * sampleScale;
-    return {glyph: glyph.image, baseline: glyph.baseline * sampleScale, height, drawWidth: width, width: width + size * .07};
+    return {glyph: evenInk(glyph.image, inkHex), baseline: glyph.baseline * sampleScale, height, drawWidth: width, width: width + size * .07};
   }
 
   newPage();
@@ -1020,7 +1058,10 @@ function render() {
   const draft = byId('draft').value.normalize('NFC').replaceAll('\t', '    ');
   for (const token of draft.match(/\n|[^\S\n]+|\S+/gu) ?? []) {
     if (token === '\n') { nextLine(); continue; }
-    const letters     = Array.from(token, ch => ({ character: ch, ...metrics(ch) }));
+    const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));
+    if (token.trim() && letterGap) {
+      for (let i = 0; i < letters.length - 1; i++) letters[i].width += letterGap;
+    }
     const tokenWidth  = letters.reduce((s, l) => s + l.width, 0);
     if (token.trim() && x > margin && x + tokenWidth > limit && tokenWidth <= limit - margin) nextLine();
     for (const letter of letters) {
@@ -1058,6 +1099,8 @@ byId('pageModel').onchange = () => {
 };
 byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
+byId('lineSpacing').onchange = scheduleRender;
+byId('letterSpacing').onchange = scheduleRender;
 
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick = () => {
