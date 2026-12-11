@@ -8,22 +8,23 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=13" defer></script>
+  <script src="app.js?v=14" defer></script>
 </head>
 <body>
 
 <a class="skip-link" href="#estudio">Pular para o estúdio</a>
 <header class="site-header">
   <div class="shell masthead">
-    <a class="brand" href="#" aria-label="Traço, início">
+    <a class="brand" href="#inicio" aria-label="Traço, início">
       <strong>Traço<span>.</span></strong>
       <span class="brand-description">Estúdio de escrita</span>
     </a>
     <nav aria-label="Navegação do estúdio">
-      <a href="#step1" aria-current="location">Caligrafia</a>
+      <a href="#inicio" aria-current="location">Início</a>
+      <a href="#step1">Caligrafia</a>
       <a href="#step2" data-requires-handwriting hidden>Escrever</a>
       <a href="#documento" data-requires-handwriting hidden>Prévia</a>
     </nav>
@@ -31,12 +32,38 @@
 </header>
 
 <main class="shell" id="estudio">
-  <section class="intro" aria-labelledby="intro-title">
-    <h1 id="intro-title">Seu texto, <em>sua letra.</em></h1>
-    <p>Envie uma foto da sua letra, escreva seu texto e baixe o manuscrito.</p>
+  <section id="inicio" class="lobby" aria-labelledby="intro-title">
+    <div class="intro">
+      <div>
+        <h1 id="intro-title">Seu texto, <em>sua letra.</em></h1>
+        <p>Transforme sua caligrafia em manuscritos para baixar e imprimir.</p>
+        <a class="button primary lobby-start" href="#step1" data-lobby-source="manuscript">Criar manuscrito</a>
+      </div>
+      <div class="lobby-paper" aria-hidden="true">
+        <span>Aa</span>
+      </div>
+    </div>
+    <h2>Escolha como começar</h2>
+    <div class="lobby-options">
+      <a class="lobby-option" href="#step1" data-lobby-fonts>
+        <span class="lobby-symbol" aria-hidden="true">Aa</span>
+        <strong>Fontes salvas</strong>
+        <span>Use uma caligrafia guardada neste navegador.</span>
+      </a>
+      <a class="lobby-option" href="#step1" data-lobby-source="template">
+        <span class="lobby-symbol" aria-hidden="true">Abc</span>
+        <strong>Alfabeto e números</strong>
+        <span>Baixe a folha modelo para preencher.</span>
+      </a>
+      <a class="lobby-option" href="#step1" data-lobby-source="math">
+        <span class="lobby-symbol" aria-hidden="true">x²</span>
+        <strong>Matemática</strong>
+        <span>Baixe a folha de símbolos e incógnitas.</span>
+      </a>
+    </div>
   </section>
 
-  <div class="workspace">
+  <div class="workspace" id="workspace" hidden>
   <!-- Coluna esquerda: controles -->
   <div class="controls">
 
@@ -75,7 +102,7 @@
           <input class="file" id="file" type="file" accept="image/*">
         </div>
 
-        <details class="manual-samples">
+        <details class="manual-samples" id="savedFontPanel">
           <summary>Fontes salvas</summary>
           <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
           <label class="field" for="savedFont">Escolher fonte</label>
