@@ -433,6 +433,21 @@ a.button { text-decoration: none; }
   .lobby-option { scroll-snap-align: start; }
 }
 
+.lobby-panel {
+  margin-top: 16px;
+  padding: 12px 0 0;
+  border-top: 1px solid #71887d;
+}
+.lobby-panel summary { cursor: pointer; font-weight: 600; }
+.lobby-panel p { margin: 8px 0; font-size: .88rem; }
+.lobby-panel p:empty { display: none; }
+.lobby-panel h3 { margin: 14px 0 6px; font-size: 1rem; }
+.lobby-panel button { margin-top: 10px; }
+.lobby-panel #defaultControls { margin-bottom: 4px; }
+.lobby-panel .settings-label { color: inherit; }
+.lobby-history { display: grid; gap: 4px; justify-items: start; }
+.lobby-history button { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+
 @page { size: A4; margin: 0; }
 @media print {
   html, body { background: white; }
