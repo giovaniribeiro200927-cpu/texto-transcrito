@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=12" defer></script>
+  <script src="app.js?v=13" defer></script>
 </head>
 <body>
 
@@ -23,9 +23,9 @@
       <span class="brand-description">Estúdio de escrita</span>
     </a>
     <nav aria-label="Navegação do estúdio">
-      <a href="#step1">Caligrafia</a>
-      <a href="#step2" data-requires-handwriting hidden>Editor</a>
-      <a href="#documento" data-requires-handwriting hidden>Documento</a>
+      <a href="#step1" aria-current="location">Caligrafia</a>
+      <a href="#step2" data-requires-handwriting hidden>Escrever</a>
+      <a href="#documento" data-requires-handwriting hidden>Prévia</a>
     </nav>
   </div>
 </header>
@@ -33,7 +33,7 @@
 <main class="shell" id="estudio">
   <section class="intro" aria-labelledby="intro-title">
     <h1 id="intro-title">Seu texto, <em>sua letra.</em></h1>
-    <p>Digitalize sua caligrafia para escrever relatórios, anotações e outros documentos com os traços da sua própria letra.</p>
+    <p>Envie uma foto da sua letra, escreva seu texto e baixe o manuscrito.</p>
   </section>
 
   <div class="workspace">
@@ -65,8 +65,7 @@
         </ul>
 
         <p id="manuscriptGuide" class="step-desc">
-          Fotografe a página de frente e com boa luz. Caracteres separados ajudam a montar a caligrafia.
-          No primeiro uso, o navegador baixa o modelo para identificar as letras no aparelho.
+          Fotografe a página de frente, com boa luz. A leitura é feita no aparelho.
         </p>
 
         <div class="actions">
@@ -96,6 +95,9 @@
           <p id="fontStatus" class="step-desc" role="status"></p>
         </details>
         <p id="status" role="status" class="status-msg"></p>
+        <div class="actions" data-requires-handwriting hidden>
+          <a class="button primary" href="#step2">Ir para o editor</a>
+        </div>
         <label class="check-option" id="keepSamplesOption" hidden>
           <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
         </label>
@@ -161,10 +163,10 @@
         </section>
 
         <!-- Prévia dos glifos extraídos -->
-        <div id="glyphPreview" hidden>
-          <p class="glyph-preview-title">Caracteres extraídos</p>
+        <details id="glyphPreview" class="manual-samples" hidden>
+          <summary>Ver caracteres da fonte</summary>
           <div id="glyphGrid" class="glyph-grid"></div>
-        </div>
+        </details>
       </div>
     </div>
 
@@ -173,7 +175,6 @@
       <div class="step-header">
         <div>
           <h2>Editor de texto</h2>
-          <p class="step-desc">Digite ou cole o texto que deseja escrever com sua letra.</p>
         </div>
       </div>
       <div class="step-body">

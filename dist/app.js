@@ -1,6 +1,19 @@
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 const byId = id => document.getElementById(id);
 
+const studioLinks = document.querySelectorAll('.masthead nav a');
+
+function markStudioSection() {
+  const section = [...studioLinks].find(link => !link.hidden && link.hash === location.hash);
+  for (const link of studioLinks) {
+    if (link === (section ?? studioLinks[0])) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+window.addEventListener('hashchange', markStudioSection);
+markStudioSection();
+
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const basicTemplate = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
 const columns     = 10;
@@ -792,6 +805,7 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
   byId('keepSamplesOption').hidden = false;
   byId('saveFontForm').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
+  markStudioSection();
 
   byId('alignment').hidden = true;
   const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
