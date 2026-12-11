@@ -43,7 +43,48 @@ byId('inicio').addEventListener('click', event => {
     sourceMode.dispatchEvent(new Event('change'));
   }
   if (link.hasAttribute('data-lobby-fonts')) byId('savedFontPanel').open = true;
+  if (link.dataset.lobbyModel) {
+    const model = byId('pageModel');
+    model.value = link.dataset.lobbyModel;
+    model.dispatchEvent(new Event('change'));
+    if (!byId('step2').hidden) {
+      event.preventDefault();
+      location.hash = '#step2';
+    }
+  }
 });
+
+const lobbySearch = byId('lobbySearch');
+const lobbyFilters = document.querySelectorAll('.lobby-filters button');
+const lobbyCards = document.querySelectorAll('.lobby-option');
+let lobbyCategory = 'all';
+
+function searchKey(value) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+}
+
+function filterLobby() {
+  const terms = searchKey(lobbySearch.value).trim().split(/\s+/u);
+  let matches = 0;
+  for (const card of lobbyCards) {
+    const label = searchKey(card.querySelector('strong').textContent);
+    const searchable = label + (card.dataset.pattern === 'lined' ? ' pautado pauta' : '');
+    const inCategory = lobbyCategory === 'all' || lobbyCategory === card.dataset.kind;
+    card.hidden = !inCategory || !terms.every(term => searchable.includes(term));
+    if (!card.hidden) matches++;
+  }
+  byId('lobbyEmpty').hidden = matches !== 0;
+  byId('lobbyOptions').scrollLeft = 0;
+}
+
+lobbySearch.addEventListener('input', filterLobby);
+for (const button of lobbyFilters) {
+  button.addEventListener('click', () => {
+    lobbyCategory = button.dataset.category;
+    for (const option of lobbyFilters) option.setAttribute('aria-pressed', String(option === button));
+    filterLobby();
+  });
+}
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const basicTemplate = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
