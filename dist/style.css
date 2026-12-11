@@ -325,12 +325,63 @@ a.button { text-decoration: none; }
   .masthead nav { width: 100%; gap: 4px; }
   .masthead nav a { flex: 1; text-align: center; }
   #uploadLabel { width: 100%; }
+  .masthead nav a { padding-inline: 5px; }
   .intro { padding-block: 24px 22px; }
   .intro h1 { font-size: clamp(2.45rem, 10.1vw, 3.35rem); }
   .intro p { padding-left: 12px; }
   .workspace { padding-block: 20px 36px; }
   .step-header, .preview-top, .step-body { padding-inline: 14px; }
   #previewSource, #missing { margin-inline: 14px; }
+}
+
+.lobby { padding-block: 28px 52px; scroll-margin-top: var(--header-offset); }
+.lobby .intro {
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 260px);
+  padding: clamp(22px, 4.5vw, 58px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--wash);
+}
+.lobby .intro p { margin-block: 15px 20px; }
+.lobby-paper {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 132px;
+  height: 169px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--green);
+  font: italic 3.4rem var(--serif);
+  background: repeating-linear-gradient(var(--surface) 0 22px, #dedfd4 22px 23px);
+  transform: rotate(7deg);
+  box-shadow: 6px 9px 0 #dce1d7;
+}
+.lobby h2 { margin: 28px 0 12px; font: 600 1.42rem var(--serif); }
+.lobby-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lobby-option {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  text-decoration: none;
+}
+.lobby-option:hover, .lobby-option:focus-visible { border-color: var(--green); }
+.lobby-option > span:last-child { color: var(--muted); font-size: .875rem; }
+.lobby-symbol {
+  width: fit-content;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: var(--wash);
+  font: italic 1.45rem var(--serif);
+}
+@media (max-width: 600px) {
+  .lobby { padding-block: 16px 32px; }
+  .lobby .intro, .lobby-options { grid-template-columns: 1fr; }
+  .lobby-paper { display: none; }
 }
 
 @page { size: A4; margin: 0; }
@@ -344,7 +395,7 @@ a.button { text-decoration: none; }
     border: 0;
     background: white;
   }
-  .skip-link, .site-header, .intro, .controls, .preview-top, #previewSource, #missing, .site-footer {
+  .skip-link, .site-header, .lobby, .controls, .preview-top, #previewSource, #missing, .site-footer {
     display: none !important;
   }
   .page { width: var(--print-width, 210mm); height: var(--print-height, 297mm); box-shadow: none; break-after: page; }

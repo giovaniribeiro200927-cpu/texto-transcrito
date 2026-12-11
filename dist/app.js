@@ -11,8 +11,36 @@ function markStudioSection() {
   }
 }
 
-window.addEventListener('hashchange', markStudioSection);
-markStudioSection();
+function showStudioRoute() {
+  const hash = location.hash;
+  const atStudio = ['#step1', '#step2', '#documento'].includes(hash);
+  const workspace = byId('workspace');
+  const changed = workspace.hidden === atStudio;
+  byId('inicio').hidden = atStudio;
+  workspace.hidden = !atStudio;
+  markStudioSection();
+
+  if (changed && atStudio) {
+    const target = byId(hash.slice(1));
+    (target.hidden ? byId('step1') : target).scrollIntoView();
+  } else if (changed) {
+    byId("inicio").scrollIntoView();
+  }
+}
+
+window.addEventListener('hashchange', showStudioRoute);
+showStudioRoute();
+
+byId('inicio').addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const sourceMode = byId('sourceMode');
+  if (link.dataset.lobbySource && sourceMode.value !== link.dataset.lobbySource) {
+    sourceMode.value = link.dataset.lobbySource;
+    sourceMode.dispatchEvent(new Event('change'));
+  }
+  if (link.hasAttribute('data-lobby-fonts')) byId('savedFontPanel').open = true;
+});
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 const basicTemplate = Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÀÂÃÉÊÍÓÔÕÚÜÇáàâãéêíóôõúüç.,:;!?-–—()/"\'@%+&°ºª');
