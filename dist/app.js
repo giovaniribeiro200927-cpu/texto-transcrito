@@ -1316,63 +1316,79 @@ function render(demo) {
   const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
   const explicitLines = draft.split(/[\n↡]/u).length;
   const manyBreaks = (draft.match(/↡/gu)?.length ?? 0) >= 8;
-  const resolution = demo?.paperThumbnail ? .3
+  const resolution = demo?.exportDpi ? demo.exportDpi / 96 : demo?.paperThumbnail ? .3
     : previewSettings || explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
+  const skippedPageContext = demo?.pageNumbers && canvas(1, 1).getContext('2d');
+  let logicalPages = 0;
+  let drawPage = true;
   let pageLimitReached = false;
 
   function newPage() {
-    if ((!demo || demo.maxPages !== undefined) && pages.children.length >= (demo?.maxPages ?? 60)) {
+    if ((!demo || demo.maxPages !== undefined) && logicalPages >= (demo?.maxPages ?? 60)) {
       pageLimitReached = true;
       return;
     }
-    const page = canvas(Math.round(pageWidth * resolution), Math.round(pageHeight * resolution));
-    page.className = 'page';
-    page.setAttribute('aria-label', `Página ${pages.children.length + 1}`);
-    pages.append(page);
-    ctx = page.getContext('2d');
-    ctx.scale(resolution, resolution);
+    logicalPages++;
+    drawPage = !skippedPageContext || demo.pageNumbers.has(logicalPages);
+    if (drawPage) {
+      const pixelsWide = demo?.exportDpi ? Math.round(width * demo.exportDpi / 25.4) : Math.round(pageWidth * resolution);
+      const pixelsHigh = demo?.exportDpi ? Math.round(height * demo.exportDpi / 25.4) : Math.round(pageHeight * resolution);
+      const page = canvas(pixelsWide, pixelsHigh);
+      page.className = 'page';
+      page.setAttribute('aria-label', `Página ${logicalPages}`);
+      page.dataset.pageNumber = logicalPages;
+      pages.append(page);
+      ctx = page.getContext('2d');
+      ctx.scale(demo?.exportDpi ? pixelsWide / pageWidth : resolution,
+        demo?.exportDpi ? pixelsHigh / pageHeight : resolution);
 
-    // Fundo
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, pageWidth, pageHeight);
+      // Fundo
+      if (!demo?.transparent) {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, pageWidth, pageHeight);
+      }
 
-    // Pauta
-    if (paperStyle === 'lined') {
-      ctx.strokeStyle = rulerColor;
-      ctx.lineWidth   = 0.8;
-      for (let bl = margin + size; bl <= pageHeight - margin; bl += line) {
-        ctx.beginPath(); ctx.moveTo(margin, bl + 5); ctx.lineTo(limit, bl + 5); ctx.stroke();
-      }
-    } else if (paperStyle === 'grid') {
-      ctx.strokeStyle = rulerColor;
-      const step = guideGap || size * 0.95;
-      const millimeterGrid = setting('rulingSpacing', 'auto') === '1';
-      for (let column = 0; margin + column * step <= limit; column++) {
-        const xGrid = margin + column * step;
-        ctx.lineWidth = millimeterGrid && column % 10 !== 0 ? .32 : .6;
-        ctx.beginPath(); ctx.moveTo(xGrid, margin); ctx.lineTo(xGrid, pageHeight - margin); ctx.stroke();
-      }
-      for (let row = 0; margin + row * step <= pageHeight - margin; row++) {
-        const yGrid = margin + row * step;
-        ctx.lineWidth = millimeterGrid && row % 10 !== 0 ? .32 : .6;
-        ctx.beginPath(); ctx.moveTo(margin, yGrid); ctx.lineTo(limit, yGrid); ctx.stroke();
-      }
-    } else if (paperStyle === 'dots') {
-      ctx.fillStyle = rulerColor;
-      const step = guideGap || 19;
-      for (let gy = margin; gy <= pageHeight - margin; gy += step) {
-        for (let gx = margin; gx <= limit; gx += step) {
-          ctx.fillRect(gx, gy, 1.5, 1.5);
+      // Pauta
+      if (paperStyle === 'lined') {
+        ctx.strokeStyle = rulerColor;
+        ctx.lineWidth   = 0.8;
+        for (let bl = margin + size; bl <= pageHeight - margin; bl += line) {
+          ctx.beginPath(); ctx.moveTo(margin, bl + 5); ctx.lineTo(limit, bl + 5); ctx.stroke();
+        }
+      } else if (paperStyle === 'grid') {
+        ctx.strokeStyle = rulerColor;
+        const step = guideGap || size * 0.95;
+        const millimeterGrid = setting('rulingSpacing', 'auto') === '1';
+        for (let column = 0; margin + column * step <= limit; column++) {
+          const xGrid = margin + column * step;
+          ctx.lineWidth = millimeterGrid && column % 10 !== 0 ? .32 : .6;
+          ctx.beginPath(); ctx.moveTo(xGrid, margin); ctx.lineTo(xGrid, pageHeight - margin); ctx.stroke();
+        }
+        for (let row = 0; margin + row * step <= pageHeight - margin; row++) {
+          const yGrid = margin + row * step;
+          ctx.lineWidth = millimeterGrid && row % 10 !== 0 ? .32 : .6;
+          ctx.beginPath(); ctx.moveTo(margin, yGrid); ctx.lineTo(limit, yGrid); ctx.stroke();
+        }
+      } else if (paperStyle === 'dots') {
+        ctx.fillStyle = rulerColor;
+        const step = guideGap || 19;
+        for (let gy = margin; gy <= pageHeight - margin; gy += step) {
+          for (let gx = margin; gx <= limit; gx += step) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
         }
       }
-    }
 
-    if (model.margin >= 16 && model.ruling === 'lined' && paperStyle === 'lined') {
-      ctx.strokeStyle = '#ce9b9b';
-      ctx.beginPath();
-      ctx.moveTo(margin - 9, margin);
-      ctx.lineTo(margin - 9, pageHeight - margin);
-      ctx.stroke();
+      if (model.margin >= 16 && model.ruling === 'lined' && paperStyle === 'lined') {
+        ctx.strokeStyle = '#ce9b9b';
+        ctx.beginPath();
+        ctx.moveTo(margin - 9, margin);
+        ctx.lineTo(margin - 9, pageHeight - margin);
+        ctx.stroke();
+      }
+
+    } else {
+      ctx = skippedPageContext;
     }
 
     ctx.font = `italic ${size}px Georgia, serif`;
@@ -1430,6 +1446,7 @@ function render(demo) {
   }
 
   function paintGlyph(letter) {
+    if (!drawPage) return;
     if (!letter.angle && letter.opacity === 1) {
       ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
       return;
@@ -1481,13 +1498,15 @@ function render(demo) {
     if (y - size + 2 * padding + height * fit > pageHeight - margin) newPage();
     if (pageLimitReached) return;
     const top = y - size;
-    ctx.save();
-    ctx.translate(margin, top + padding);
-    ctx.scale(fit, fit);
-    ctx.fillStyle = inkCSS;
-    ctx.strokeStyle = inkCSS;
-    block.draw(ctx, 0, block.ascent);
-    ctx.restore();
+    if (drawPage) {
+      ctx.save();
+      ctx.translate(margin, top + padding);
+      ctx.scale(fit, fit);
+      ctx.fillStyle = inkCSS;
+      ctx.strokeStyle = inkCSS;
+      block.draw(ctx, 0, block.ascent);
+      ctx.restore();
+    }
     x = margin;
     const rows = Math.max(1, Math.ceil((height * fit + 2 * padding) / line));
     y += rows * line;
@@ -1515,13 +1534,16 @@ function render(demo) {
         paintGlyph(letter);
       } else if (letter.character.trim()) {
         missing.add(letter.character);
-        ctx.fillText(letter.character, x, y);
+        if (drawPage) ctx.fillText(letter.character, x, y);
       }
       x += letter.width;
     }
   }
 
-  if (demo) return !pageLimitReached;
+  if (demo) {
+    if (skippedPageContext) pages.dataset.logicalPages = logicalPages;
+    return !pageLimitReached;
+  }
   byId('mathRenderStatus').textContent = [
     invalidFormulas ? `${invalidFormulas} bloco(s) matemático(s) com sintaxe inválida aparecem como texto.` : '',
     reducedFormulas ? 'Algumas expressões foram reduzidas para caber na folha.' : '',
@@ -1698,8 +1720,8 @@ function saveGlyph({image, baseline}) {
   return {baseline, png: glyphPNG(image)};
 }
 
-function captureFont() {
-  return [...glyphs].map(([character, glyph]) => ({
+function captureFont(source = glyphs) {
+  return [...source].map(([character, glyph]) => ({
     character, ...saveGlyph(glyph),
     ...(glyph.variants?.length ? {variants: glyph.variants.map(saveGlyph)} : {}),
   }));
@@ -1797,12 +1819,13 @@ async function sheetHistory(mode, operation) {
   }
 }
 
-async function rememberSheet(format) {
-  const text = byId('draft').value;
-  if (!text.trim() || !glyphs.size) return;
+async function rememberSheet(format, exported) {
+  const text = exported?.text ?? byId('draft').value;
+  const glyphSource = exported?.samples ?? glyphs;
+  if (!text.trim() || !glyphSource.size) return;
   try {
-    const settings = Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
-    const sheet = {text, settings, samples: captureFont(), format, created: Date.now()};
+    const settings = exported?.paperSettings ?? Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
+    const sheet = {text, settings, samples: captureFont(glyphSource), format, created: Date.now()};
     await sheetHistory('readwrite', store => {
       const add = store.add(sheet);
       const keys = store.getAllKeys();

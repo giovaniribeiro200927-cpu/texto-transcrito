@@ -9,20 +9,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=8">
+  <link rel="stylesheet" href="studio.css?v=9">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
   <script src="handwriting.js?v=5" defer></script>
   <script src="grid-detection.js?v=1" defer></script>
   <script src="letter-variation.js?v=1" defer></script>
   <script src="math-layout.js?v=1" defer></script>
-  <script src="app.js?v=25" defer></script>
+  <script src="app.js?v=26" defer></script>
   <script src="calibration.js?v=2" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="studio.js?v=6" defer></script>
   <script src="math-editor.js?v=1" defer></script>
   <script src="notebooks.js?v=1" defer></script>
+  <script src="document-export.js?v=1" defer></script>
 </head>
 <body>
 
@@ -670,6 +671,7 @@
       <div class="actions">
         <button type="button" id="png">Baixar PNG</button>
         <button type="button" class="primary" id="print">Salvar PDF</button>
+        <button type="button" id="openExportOptions">Mais opções de exportação</button>
       </div>
     </div>
     <nav class="actions page-navigation" id="pageNavigation" aria-label="Páginas do documento" hidden>
@@ -734,6 +736,37 @@
     <button type="submit" class="primary">Salvar caderno</button>
   </form>
 </dialog>
+<dialog id="documentExportDialog" aria-labelledby="documentExportTitle">
+  <div class="paper-dialog-header">
+    <h2 id="documentExportTitle">Exportar documento</h2>
+    <button type="button" id="closeExportOptions">Fechar</button>
+  </div>
+  <form id="documentExportForm">
+    <label for="exportName">Nome do arquivo<input type="text" id="exportName" maxlength="80" required></label>
+    <div class="settings">
+      <label for="exportFormat">Formato
+        <select id="exportFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="pdf">PDF</option></select>
+      </label>
+      <label for="exportResolution">Resolução
+        <select id="exportResolution"><option value="96">96 dpi</option><option value="150" selected>150 dpi</option><option value="300">300 dpi</option></select>
+      </label>
+      <label for="exportPageModel">Tamanho da folha<select id="exportPageModel"><option value="">Do documento</option></select></label>
+      <label for="exportOrientation">Orientação
+        <select id="exportOrientation"><option value="">Do documento</option><option value="portrait">Retrato</option><option value="landscape">Paisagem</option></select>
+      </label>
+    </div>
+    <label for="exportPages">Páginas<input type="text" id="exportPages" maxlength="100" placeholder="Todas" aria-describedby="exportPagesHint"></label>
+    <p id="exportPagesHint" class="note">Use, por exemplo, 1, 3-5. Deixe em branco para exportar todas. Mudar o papel pode alterar a paginação.</p>
+    <label for="jpegQuality" id="jpegQualityOption" hidden>Qualidade JPEG
+      <select id="jpegQuality"><option value=".75">Compacta</option><option value=".9" selected>Alta</option><option value=".98">Máxima</option></select>
+    </label>
+    <label class="check-option" id="exportTransparentOption"><input type="checkbox" id="exportTransparent"> Fundo transparente no PNG</label>
+    <p class="note" id="exportFormatHint"></p>
+    <p class="note" id="exportStatus" role="status"></p>
+    <button type="submit" class="primary" id="submitExport">Exportar</button>
+  </form>
+</dialog>
+<div id="documentExportPrint" hidden></div>
 <div id="notebookPrint" hidden></div>
 <div id="calibrationPrint" hidden></div>
 </body>

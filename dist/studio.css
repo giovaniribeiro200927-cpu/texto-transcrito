@@ -312,3 +312,24 @@ button, .button { border-radius: 8px; }
 #mathFormulaPreview { display: block; max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 5px; }
 #mathRenderStatus { padding-inline: 16px; }
 @media print { #mathRenderStatus { display: none !important; } }
+
+#documentExportDialog { width: min(540px, calc(100% - 20px)); max-height: calc(100% - 20px); padding: var(--space); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); }
+#documentExportDialog::backdrop { background: #10172899; }
+#documentExportForm { display: grid; gap: 10px; margin-top: 12px; }
+#documentExportForm :is(input[type="text"], select) { display: block; width: 100%; }
+#documentExportForm .note { margin-block: 0; }
+#exportStatus:empty { display: none; }
+#documentExportPrint { display: none; }
+@media print {
+  body.printing-document-export > :not(#documentExportPrint) { display: none !important; }
+  body.printing-document-export #documentExportPrint { display: block; }
+  #documentExportPrint canvas {
+    page: tracoExport;
+    display: block;
+    width: calc(var(--print-width) - .5mm);
+    height: calc(var(--print-height) - .5mm);
+    break-inside: avoid;
+    box-shadow: none;
+  }
+  #documentExportPrint canvas + canvas { break-before: page; }
+}

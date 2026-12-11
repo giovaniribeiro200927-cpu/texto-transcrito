@@ -103,3 +103,11 @@ Um bloco ocupa uma linha própria no texto e usa delimitadores `\[...\]`. O cont
 A prévia, o PNG, a impressão do PDF e a exportação de cadernos passam pelo mesmo renderizador. O parser local implementa um subconjunto de comandos matemáticos sem dependências de rede. A inserção direta de fórmulas em linha e diagramas continuam no plano. O editor compõe a notação. A resolução de equações e o balanceamento químico não fazem parte da ferramenta.
 
 O teste `tests/math-smoke.cjs` verifica a inserção, a recuperação de blocos inválidos, o salvamento do projeto, a visualização em tela pequena e as exportações.
+
+## Exportação de documentos
+
+Na prévia, **Mais opções de exportação** permite escolher PNG, JPEG ou PDF, nome do arquivo, páginas, resolução de 96, 150 ou 300 dpi, tamanho do papel e orientação. Para JPEG, há três níveis de qualidade. Para PNG, o fundo pode ser transparente e a pauta é preservada. Duas ou mais imagens são reunidas em ZIP na ordem do documento. O PDF abre no diálogo de impressão do navegador e usa as dimensões físicas do papel escolhido.
+
+A exportação repagina o texto quando o formato do papel muda e reutiliza o motor da prévia. As alterações feitas no diálogo valem apenas para o arquivo. As imagens registram a densidade escolhida no PNG e nos JPEG com cabeçalho JFIF. O processamento é local e limita a soma das páginas selecionadas a 50 milhões de pixels por exportação. Em caso de limite, o usuário pode selecionar menos páginas ou uma resolução menor. O histórico guarda a folha com os ajustes usados.
+
+Os arquivos PNG e JPEG são rasterizados. O PDF de impressão incorpora as páginas renderizadas. SVG e fontes instaláveis continuam no plano e requerem uma etapa própria de vetorização. O teste `tests/export-smoke.cjs` cobre intervalos válidos e inválidos, PNG transparente, dimensões e densidade, JPEG, ZIP e PDF com seleção de páginas.
