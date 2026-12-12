@@ -320,6 +320,22 @@ const studioProjects = (() => {
     location.hash = glyphs.size ? '#step2' : '#step1';
   }
 
+  let focusRoute;
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || link.id === 'skipContent' || event.defaultPrevented || event.metaKey || event.ctrlKey
+      || event.shiftKey || event.altKey) return;
+    focusRoute = link.hash === location.hash ? undefined : link.hash;
+  }, true);
+
+  function focusDestination(target) {
+    if (focusRoute !== location.hash) return;
+    focusRoute = undefined;
+    const destination = target.querySelector('h1, h2, h3') ?? target;
+    if (!destination.hasAttribute('tabindex')) destination.tabIndex = -1;
+    destination.focus({preventScroll: true});
+  }
+
   function routeStudio() {
     const route = location.hash.slice(1);
     const active = locationPanels[route];
@@ -339,8 +355,10 @@ const studioProjects = (() => {
     }
     lastRoute = route;
     if (landing) {
-      if (route && route !== 'inicio') byId(route)?.scrollIntoView();
+      const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
+      if (route && route !== 'inicio') target?.scrollIntoView();
       else window.scrollTo(0, 0);
+      if (target) focusDestination(target);
       return;
     }
     if (!byId('projectPanel').hidden) {
@@ -391,7 +409,12 @@ const studioProjects = (() => {
         : route === 'personalizar' ? 'step2'
         : mobileEditor && route === 'documento' && glyphs.size ? 'mobileEditorNav' : route)
       : byId('estudio');
-    (destination.hidden ? byId('step1') : destination).scrollIntoView();
+    const target = destination.hidden ? byId('step1') : destination;
+    target.scrollIntoView();
+    const routeSection = ['historico','configuracoes'].includes(route)
+      ? byId(route === 'historico' ? 'historyPanel' : 'settingsPanel').querySelector('summary')
+      : byId(active[0]);
+    focusDestination(target.id === 'estudio' ? routeSection : target);
   }
 
   function nearestPageBreak() {

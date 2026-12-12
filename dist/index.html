@@ -5,11 +5,26 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Traço Studio — Estúdio inteligente de escrita digital</title>
   <meta name="description" content="Digitalize sua caligrafia e crie documentos manuscritos personalizados no Traço Studio.">
+  <link rel="canonical" href="https://trancrtext.healthlife.app.br/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Traço Studio">
+  <meta property="og:title" content="Traço Studio — Estúdio inteligente de escrita digital">
+  <meta property="og:description" content="Digitalize sua caligrafia e crie documentos manuscritos personalizados.">
+  <meta property="og:url" content="https://trancrtext.healthlife.app.br/">
+  <meta property="og:image" content="https://trancrtext.healthlife.app.br/compartilhar.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Traço Studio, com uma demonstração de escrita em papel pautado.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Traço Studio","url":"https://trancrtext.healthlife.app.br/","applicationCategory":"ProductivityApplication","operatingSystem":"Navegador web","inLanguage":"pt-BR","description":"Digitalize sua caligrafia e crie documentos manuscritos personalizados.","image":"https://trancrtext.healthlife.app.br/compartilhar.jpg"}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=10">
+  <link rel="stylesheet" href="studio.css?v=11">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#4f46c9">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -19,11 +34,11 @@
   <script src="grid-detection.js?v=1" defer></script>
   <script src="letter-variation.js?v=1" defer></script>
   <script src="math-layout.js?v=1" defer></script>
-  <script src="app.js?v=27" defer></script>
+  <script src="app.js?v=28" defer></script>
   <script src="calibration.js?v=2" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
-  <script src="studio.js?v=6" defer></script>
+  <script src="studio.js?v=7" defer></script>
   <script src="math-editor.js?v=1" defer></script>
   <script src="notebooks.js?v=1" defer></script>
   <script src="document-export.js?v=1" defer></script>
@@ -87,6 +102,7 @@
     </section>
     <section class="marketing-section about" id="sobre"><h2>Sobre o Traço Studio</h2><p>O Traço reúne digitalização de caligrafia, edição de texto e modelos de papel em um estúdio que você pode usar sem criar uma conta.</p>
       <h3>Privacidade</h3><p>Fotos, fontes e documentos são tratados no navegador. A primeira leitura de um manuscrito pode baixar modelos de reconhecimento pela internet. As fontes e o histórico ficam no navegador em que foram salvos.</p>
+      <a href="privacidade.html">Ler a política de privacidade</a>
     </section>
     <section class="marketing-section faq" id="perguntas"><h2>Perguntas frequentes</h2>
       <details><summary>Posso testar sem enviar uma foto?</summary><p>Sim. A demonstração aceita seu texto e usa uma fonte de exemplo.</p></details>
@@ -94,7 +110,7 @@
       <details><summary>Minhas fontes ficam disponíveis em outro dispositivo?</summary><p>As fontes salvas ficam no navegador atual. Limpar os dados do site pode apagar a biblioteca e o histórico.</p></details>
     </section>
   </main>
-  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="#inicio">traço<span>.</span> Studio</a><a href="#sobre">Privacidade</a><a href="#ajuda">Ajuda</a></div></footer>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="#inicio">traço<span>.</span> Studio</a><a href="privacidade.html">Privacidade</a><a href="#ajuda">Ajuda</a></div></footer>
 </div>
 <div id="studioLayout" hidden>
   <header class="studio-bar">
@@ -382,7 +398,8 @@
             <span id="cp3" class="cp">3</span>
             <span id="cp4" class="cp">4</span>
           </div>
-          <canvas id="photo" aria-label="Foto para marcar os cantos da grade"></canvas>
+          <p class="note" id="gridKeyboardHint">No teclado, mova o cursor com as setas, segure Shift para passos maiores e pressione Enter para marcar.</p>
+          <canvas id="photo" tabindex="0" aria-label="Foto para marcar os cantos da grade" aria-describedby="gridKeyboardHint"></canvas>
           <div class="actions">
             <button id="detectCorners" type="button">Detectar cantos</button>
             <button id="reset" type="button">Refazer marcação</button>
@@ -414,8 +431,9 @@
               <option value="400">4×</option>
             </select>
           </div>
+          <p class="note" id="cropKeyboardHint">No teclado, use as setas para mover o cursor, Shift para passos maiores e Enter para marcar.</p>
           <div class="crop-viewport">
-            <canvas id="manualPhoto" aria-label="Foto do manuscrito" aria-describedby="manualHint"></canvas>
+            <canvas id="manualPhoto" tabindex="0" aria-label="Foto do manuscrito" aria-describedby="manualHint cropKeyboardHint"></canvas>
           </div>
           <div class="actions">
             <label for="manualLetter">Caractere do recorte</label>

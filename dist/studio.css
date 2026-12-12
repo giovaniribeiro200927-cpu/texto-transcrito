@@ -338,3 +338,12 @@ button, .button { border-radius: 8px; }
 #studioUpdate p { margin: 0; font-size: .88rem; }
 #studioUpdate .actions { margin-top: 8px; }
 @media print { #studioUpdate { display: none !important; } }
+
+.privacy-page { max-width: 760px; padding-block: clamp(25px, 7vw, 70px); }
+.privacy-page h1 { font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1.18; letter-spacing: -.045em; }
+.privacy-page h2 { margin-top: 1.6em; font-size: 1.2rem; }
+.privacy-page p { color: var(--muted); }
+.privacy-page :is(h1,h2) { overflow-wrap: anywhere; }
+.privacy-page a { text-underline-offset: .18em; }
+#gridKeyboardHint, #cropKeyboardHint { margin-block: 8px; }
+#photo:focus-visible, #manualPhoto:focus-visible { outline: 3px solid var(--green); outline-offset: -3px; }

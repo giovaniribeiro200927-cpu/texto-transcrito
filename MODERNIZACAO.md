@@ -129,3 +129,11 @@ O Service Worker guarda os arquivos estáticos do app. Projetos, fontes e cadern
 Uma versão nova fica em espera enquanto o Studio anterior está aberto. O botão **Atualizar agora** solicita o salvamento do projeto antes de recarregar. Ao publicar uma alteração nos arquivos do app, atualize as URLs versionadas na página e na lista do Service Worker, e incremente a versão do cache. Publique todos os arquivos da mesma versão juntos. A instalação exige HTTPS ou localhost.
 
 O teste `tests/offline-smoke.cjs` verifica manifesto, ícones, reabertura sem rede, edição, exportação, recorte manual e atualização sem perda de projeto. A adição à tela inicial em aparelhos físicos ainda precisa de validação.
+
+## Página pública, privacidade e acessibilidade
+
+A página inicial tem URL canônica, imagem Open Graph de 1.200 × 630, cartão de compartilhamento e dados estruturados `WebApplication`. O sitemap lista a página inicial e a política de privacidade. Os hashes do Studio continuam reservados à navegação interna. Os endereços canônicos usam o domínio público `trancrtext.healthlife.app.br`.
+
+A política em `privacidade.html` explica o que é tratado no aparelho, o que é guardado no navegador, as solicitações para carregar fontes e o modelo de OCR e como apagar ou transportar os dados. A página está disponível offline após o cache ser preparado.
+
+Os links de navegação por hash levam o foco ao destino, inclusive quando o menu móvel fecha. As fotos de calibração e recorte podem ser marcadas com teclado. Setas movem um cursor visível, Shift acelera o movimento e Enter ou espaço confirma o ponto. O teste `tests/public-smoke.cjs` verifica metadados, política, navegação e marcação. Isso cobre os fluxos testados no Chromium, e uma auditoria com leitores de tela ainda está pendente.

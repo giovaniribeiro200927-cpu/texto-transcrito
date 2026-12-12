@@ -835,6 +835,59 @@ byId('reset').onclick = () => {
   setStatus('↺ Marcação reiniciada. Toque nos cantos da grade.', 'info');
 };
 
+function addKeyboardMarker(surface, redraw) {
+  let cursor;
+  const moves = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+  function paint() {
+    redraw();
+    if (!cursor) return;
+    const context = surface.getContext('2d');
+    const size = Math.max(8, Math.round(surface.width * .013));
+    context.save();
+    context.strokeStyle = '#28167a';
+    context.lineWidth = Math.max(2, size * .15);
+    context.shadowColor = '#fff';
+    context.shadowBlur = 3;
+    context.beginPath();
+    context.moveTo(cursor.x - size, cursor.y);
+    context.lineTo(cursor.x + size, cursor.y);
+    context.moveTo(cursor.x, cursor.y - size);
+    context.lineTo(cursor.x, cursor.y + size);
+    context.stroke();
+    context.restore();
+  }
+  surface.addEventListener('focus', () => {
+    cursor = {x: surface.width / 2, y: surface.height / 2};
+    paint();
+  });
+  surface.addEventListener('blur', () => {
+    cursor = undefined;
+    if (surface.getClientRects().length) redraw();
+  });
+  surface.addEventListener('keydown', event => {
+    if (!cursor) return;
+    const move = Object.hasOwn(moves, event.key) && moves[event.key];
+    if (!move && event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (move) {
+      const step = event.shiftKey ? 20 : 2;
+      cursor.x = Math.max(0, Math.min(surface.width - 1, cursor.x + step * move[0]));
+      cursor.y = Math.max(0, Math.min(surface.height - 1, cursor.y + step * move[1]));
+    } else {
+      const rect = surface.getBoundingClientRect();
+      surface.dispatchEvent(new MouseEvent('click', {
+        bubbles: true,
+        clientX: rect.left + cursor.x * rect.width / surface.width,
+        clientY: rect.top + cursor.y * rect.height / surface.height,
+      }));
+    }
+    paint();
+  });
+}
+
+addKeyboardMarker(photo, showPhoto);
+addKeyboardMarker(manualPhoto, updateManualCrop);
+
 // ─── Mensagens de status ──────────────────────────────────────────────────────
 function setStatus(text, type = 'info') {
   const el = byId('status');
