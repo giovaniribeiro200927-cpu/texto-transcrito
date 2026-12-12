@@ -119,3 +119,13 @@ Em **Configurações → Backup e recuperação**, é possível baixar e restaur
 A importação valida a estrutura e as referências entre registros, verifica os recortes e mostra os totais antes de gravar. Registros idênticos são reaproveitados. Um conflito de projeto ou caderno recebe um novo identificador para manter o registro local e preservar as ligações do backup. Fontes e modelos de mesmo nome recebem nomes distintos quando o conteúdo é diferente. Preferências locais têm prioridade. As gravações de cadernos e projetos usam uma transação IndexedDB, e gravações locais desta operação são revertidas se a restauração falhar.
 
 O teste `tests/backup-smoke.cjs` cobre restauração em uma origem limpa, cancelamento, rejeição de referências quebradas, preservação de conflitos, reimportação e uma falha de cota simulada.
+
+## Instalação e uso offline
+
+O Traço Studio pode ser instalado como aplicativo nos navegadores compatíveis. O manifesto define a entrada no Studio, os ícones de instalação e a cor da janela. Em Configurações, o Studio informa quando a primeira visita conectada preparou os arquivos para uso offline e oferece o botão de instalação quando o navegador disponibiliza a ação.
+
+O Service Worker guarda os arquivos estáticos do app. Projetos, fontes e cadernos continuam nos armazenamentos locais existentes. Documentos, fotos e modelos de reconhecimento ficam fora do cache do Service Worker. Sem conexão, é possível editar, usar as folhas modelo e os recortes manuais, abrir cadernos e exportar arquivos. A leitura automática de fotos depende de conexão nesta versão. Fontes externas da interface podem dar lugar à fonte do sistema.
+
+Uma versão nova fica em espera enquanto o Studio anterior está aberto. O botão **Atualizar agora** solicita o salvamento do projeto antes de recarregar. Ao publicar uma alteração nos arquivos do app, atualize as URLs versionadas na página e na lista do Service Worker, e incremente a versão do cache. Publique todos os arquivos da mesma versão juntos. A instalação exige HTTPS ou localhost.
+
+O teste `tests/offline-smoke.cjs` verifica manifesto, ícones, reabertura sem rede, edição, exportação, recorte manual e atualização sem perda de projeto. A adição à tela inicial em aparelhos físicos ainda precisa de validação.

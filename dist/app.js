@@ -585,6 +585,11 @@ function readManuscript(image, current) {
   manualPhoto.height = source.height;
   byId('manualSamples').hidden = false;
   updateManualCrop();
+  byId('goManual').hidden = false;
+  if (!navigator.onLine) {
+    setStatus('Sem conexão para a leitura automática. Use o recorte manual ou a folha modelo.');
+    return;
+  }
   const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
   const failed = () => {
     if (current !== request) return;
@@ -592,7 +597,6 @@ function readManuscript(image, current) {
     setStatus('Não consegui iniciar ou concluir a leitura. Confira a conexão para baixar o modelo ou use a folha modelo.', 'error');
   };
 
-  byId('goManual').hidden = false;
   reading = true;
   byId('cancelReading').hidden = false;
   setStatus('Preparando a IA no seu aparelho. O primeiro download pode demorar.');
@@ -1621,6 +1625,10 @@ byId('replacementFile').onchange = async event => {
   replacementReader = undefined;
   byId('replacementReview').hidden = true;
   replacementText.value = '';
+  if (!navigator.onLine) {
+    replacementStatus.textContent = 'Conecte-se à internet para ler o texto da foto.';
+    return;
+  }
   replacementStatus.textContent = 'Lendo a folha no seu aparelho…';
 
   const url = URL.createObjectURL(file);

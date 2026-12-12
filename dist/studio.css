@@ -333,3 +333,8 @@ button, .button { border-radius: 8px; }
   }
   #documentExportPrint canvas + canvas { break-before: page; }
 }
+
+#studioUpdate { position: fixed; z-index: 20; inset: auto 12px 12px auto; width: min(360px, calc(100% - 24px)); padding: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+#studioUpdate p { margin: 0; font-size: .88rem; }
+#studioUpdate .actions { margin-top: 8px; }
+@media print { #studioUpdate { display: none !important; } }
