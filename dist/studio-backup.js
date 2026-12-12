@@ -59,7 +59,7 @@
     requireValid(plain(record) && short(record.name, 80) && short(record.text, 30000, true)
       && Number.isFinite(record.updated));
     return {name: record.name, text: record.text, settings: validateSettings(record.settings),
-      samples: validateSamples(record.samples), updated: record.updated};
+      samples: validateSamples(record.samples), figures: documentImages.validate(record.figures), updated: record.updated};
   }
 
   function uniqueRecords(records) {
@@ -158,7 +158,7 @@
       const {id, ...content} = item;
       const candidates = current.filter(record => record.id === id || record.backupSource === id);
       const match = candidates.find(candidate => equal(content, Object.fromEntries(
-        Object.keys(content).map(key => [key, candidate[key] ?? (key === 'versions' ? [] : undefined)]))));
+        Object.keys(content).map(key => [key, candidate[key] ?? (['versions','figures'].includes(key) ? [] : undefined)]))));
       if (match) {
         map.set(id, match.id);
         continue;
@@ -267,6 +267,10 @@
     for (const project of data.projects) {
       collect(project.samples);
       for (const version of project.versions) collect(version.samples);
+    }
+    for (const project of data.projects) {
+      await documentImages.hydrate(project.figures);
+      for (const version of project.versions) await documentImages.hydrate(version.figures);
     }
     const images = [...pngs];
     for (let offset = 0; offset < images.length; offset += 8) {

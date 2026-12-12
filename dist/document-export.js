@@ -201,7 +201,7 @@
     paperSettings.pageModel = byId('exportPageModel').value || paperSettings.pageModel;
     paperSettings.pageOrientation = byId('exportOrientation').value || paperSettings.pageOrientation;
     const target = document.createElement('div');
-    const options = {target, samples: new Map(glyphs), text: byId('draft').value, paperSettings, maxPages: 60, exportDpi: dpi};
+    const options = {target, samples: new Map(glyphs), figures: new Map(documentImages.active), text: byId('draft').value, paperSettings, maxPages: 60, exportDpi: dpi};
     try {
       await new Promise(requestAnimationFrame);
       if (!render({...options, pageNumbers: new Set()})) {

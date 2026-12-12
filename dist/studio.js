@@ -128,6 +128,7 @@ const studioProjects = (() => {
       text: editor.value,
       settings: Object.fromEntries(sheetFields.map(id => [id, byId(id).value])),
       samples: captureFont(),
+      figures: documentImages.snapshot(),
       updated: Date.now(),
     };
   }
@@ -185,7 +186,7 @@ const studioProjects = (() => {
     if (loadingProject) return false;
     loadingProject = true;
     try {
-      const samples = await restoreFont(project.samples);
+      const [samples, figures] = await Promise.all([restoreFont(project.samples), documentImages.hydrate(project.figures)]);
       generation++;
       projectId = project.id;
       versions = project.versions ?? [];
@@ -208,6 +209,7 @@ const studioProjects = (() => {
       }
       applySettings(project.settings, true);
       editor.value = project.text;
+      documentImages.replace(figures);
       resetTextHistory();
       updateCharCount();
       render();
@@ -322,6 +324,7 @@ const studioProjects = (() => {
     versionStatus.textContent = '';
     projectName.value = '';
     editor.value = '';
+    documentImages.replace();
     resetTextHistory();
     updateCharCount();
     render();
