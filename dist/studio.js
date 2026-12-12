@@ -109,6 +109,7 @@ const studioProjects = (() => {
   let generation = 0;
   let versions = [];
   let pendingWrite = Promise.resolve();
+  let failedSaveGeneration;
 
   function projects(mode, action) {
     return studioTransaction(['projects'], mode, stores => action(stores.projects));
@@ -117,6 +118,7 @@ const studioProjects = (() => {
   async function flushProject() {
     if (saveTimer && !await saveProject()) return false;
     await pendingWrite;
+    if (failedSaveGeneration === generation) return saveProject();
     return true;
   }
 
@@ -144,10 +146,16 @@ const studioProjects = (() => {
       const write = pendingWrite.then(() => projects('readwrite', store => store.put(project)));
       pendingWrite = write.catch(() => {});
       await write;
-      if (current === generation) projectStatus.textContent = 'Salvo neste navegador.';
+      if (current === generation) {
+        failedSaveGeneration = undefined;
+        projectStatus.textContent = 'Salvo neste navegador.';
+      }
       return true;
     } catch {
-      if (current === generation) projectStatus.textContent = 'O navegador não conseguiu salvar este projeto.';
+      if (current === generation) {
+        failedSaveGeneration = generation;
+        projectStatus.textContent = 'O navegador não conseguiu salvar este projeto.';
+      }
       return false;
     }
   }
@@ -173,7 +181,8 @@ const studioProjects = (() => {
 
   async function openProject(project) {
     if (loadingProject) return false;
-    if (saveTimer && !await saveProject()) return false;
+    if (!await flushProject()) return false;
+    if (loadingProject) return false;
     loadingProject = true;
     try {
       const samples = await restoreFont(project.samples);
@@ -305,7 +314,7 @@ const studioProjects = (() => {
   }
 
   async function startNewProject() {
-    if (saveTimer && !await saveProject()) return;
+    if (!await flushProject()) return;
     generation++;
     projectId = undefined;
     versions = [];
@@ -538,7 +547,6 @@ const studioProjects = (() => {
     if (projectId || projectName.value.trim() || editor.value.trim()) queueSave();
   });
   document.addEventListener('traco:history-open', () => {
-    if (saveTimer) void saveProject();
     generation++;
     projectId = undefined;
     versions = [];

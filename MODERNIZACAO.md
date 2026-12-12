@@ -137,3 +137,11 @@ A página inicial tem URL canônica, imagem Open Graph de 1.200 × 630, cartão 
 A política em `privacidade.html` explica o que é tratado no aparelho, o que é guardado no navegador, as solicitações para carregar fontes e o modelo de OCR e como apagar ou transportar os dados. A página está disponível offline após o cache ser preparado.
 
 Os links de navegação por hash levam o foco ao destino, inclusive quando o menu móvel fecha. As fotos de calibração e recorte podem ser marcadas com teclado. Setas movem um cursor visível, Shift acelera o movimento e Enter ou espaço confirma o ponto. O teste `tests/public-smoke.cjs` verifica metadados, política, navegação e marcação. Isso cobre os fluxos testados no Chromium, e uma auditoria com leitores de tela ainda está pendente.
+
+## Revisão pré-publicação
+
+A revisão adicionou uma política de segurança de conteúdo às páginas estáticas. O documento permite scripts locais, fontes da interface nos domínios previstos e imagens locais ou geradas no navegador. O CSS inline continua permitido para dimensões e impressão geradas pelo aplicativo. O worker de OCR usa os endereços já versionados do runtime e do modelo. A política foi testada com o OCR executando no navegador. Cabeçalhos de hospedagem, incluindo `frame-ancestors`, exigem configuração no servidor e permanecem pendentes de validação no ambiente público.
+
+A captura e a reescrita validam fotos vazias, tipos de arquivo, o limite de 25 MB antes da decodificação e o limite de 60 megapixels após a abertura. A repetição de caracteres com fonte de apoio reutiliza a medida do glifo no mesmo desenho. Em um documento de teste com 4.500 caracteres repetidos, o Canvas fez cinco medições para três páginas. O fluxo de troca de projeto, abertura de histórico e atualização tenta recuperar uma gravação que falhou antes de seguir.
+
+A bateria do Chromium inclui o Studio, cadernos, matemática, fontes dinâmicas, backup, OCR, exportações e offline. O teste `tests/hardening-smoke.cjs` passou no Chromium e no Firefox. No Firefox, execute com `TRACO_FIREFOX=1` e o navegador do Playwright instalado. A revisão cobre a política, os limites de imagem, a renderização e a persistência após falha simulada. Safari, instalação em aparelhos físicos e leitores de tela seguem pendentes.

@@ -13,7 +13,7 @@ const path = require('node:path');
     const location = path.join(__dirname, '../dist', file);
     if (!types[ext] || !fs.existsSync(location)) return res.writeHead(404).end();
     let body = fs.readFileSync(location);
-    if (file === 'service-worker.js' && updatePublished) body = body.toString().replace('${prefix}v2','${prefix}v3');
+    if (file === 'service-worker.js' && updatePublished) body = body.toString().replace('${prefix}v3','${prefix}v4');
     res.writeHead(200, {'Content-Type': types[ext], 'Cache-Control':'no-store'}).end(body);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -81,8 +81,8 @@ const path = require('node:path');
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await page.getByText('Uma atualização do Traço Studio está disponível.',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Atualizar agora'}).click();
-    await page.waitForFunction(async () => (await caches.keys()).some(name => name.endsWith(':v3'))
-      && !(await caches.keys()).some(name => name.endsWith(':v2')));
+    await page.waitForFunction(async () => (await caches.keys()).some(name => name.endsWith(':v4'))
+      && !(await caches.keys()).some(name => name.endsWith(':v3')));
     await page.goto(base+'/#projetos');
     await page.getByRole('button',{name:/Continuar · Projeto local/}).click();
     assert.equal(await page.locator('#draft').inputValue(),'Texto que deve sobreviver à atualização.');

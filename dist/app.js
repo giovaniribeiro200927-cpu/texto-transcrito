@@ -693,6 +693,25 @@ function inspectPhoto(image) {
   return hints.join(' ');
 }
 
+function photoFileError(file) {
+  if (!file.size) return 'O arquivo está vazio. Escolha outra foto.';
+  if (file.size > 25 * 1024 * 1024) return 'A foto excede 25 MB. Reduza o tamanho do arquivo.';
+  if (file.type && (!file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
+    return 'Escolha uma foto, como JPEG ou PNG.';
+  }
+  return '';
+}
+
+function photoDimensionsError(image) {
+  if (image.naturalWidth * image.naturalHeight > 60_000_000) {
+    return 'A foto excede 60 megapixels. Reduza a resolução ou envie um recorte.';
+  }
+  if (Math.min(image.naturalWidth, image.naturalHeight) < 80) {
+    return 'A imagem é pequena demais para distinguir as letras. Envie um recorte maior.';
+  }
+  return '';
+}
+
 async function loadCalibrationPhoto(selected) {
   if (!selected) return;
   const quality = byId('photoQuality');
@@ -704,8 +723,9 @@ async function loadCalibrationPhoto(selected) {
   captureSource = undefined;
   calibrationEvent('capture');
   const manuscript = byId('sourceMode').value === 'manuscript';
-  if (!selected.size) {
-    setStatus('O arquivo está vazio. Escolha a foto original e tente novamente.', 'error');
+  const fileError = photoFileError(selected);
+  if (fileError) {
+    setStatus(fileError, 'error');
     return;
   }
   const image   = new Image();
@@ -714,8 +734,9 @@ async function loadCalibrationPhoto(selected) {
     image.src = url;
     await image.decode();
     if (current !== request) return;
-    if (Math.min(image.naturalWidth, image.naturalHeight) < 80) {
-      setStatus('A imagem é pequena demais para distinguir as letras. Envie a foto original ou um recorte maior.', 'error');
+    const dimensionsError = photoDimensionsError(image);
+    if (dimensionsError) {
+      setStatus(dimensionsError, 'error');
       return;
     }
     quality.textContent = inspectPhoto(image);
@@ -1473,13 +1494,18 @@ function render(demo) {
   const spacingShift = strength('variationSpacing') * size * .025;
   const inkShift = strength('variationInk') * .065;
   const occurrences = new Map();
+  const fallbackWidths = new Map();
   let position = 0;
 
   function metrics(character) {
     const place = position++;
     const primary = samples.get(character);
     if (!primary) {
-      const width = (Math.max(size * .25, ctx.measureText(character).width) + size * .045);
+      let width = fallbackWidths.get(character);
+      if (width === undefined) {
+        width = Math.max(size * .25, ctx.measureText(character).width) + size * .045;
+        fallbackWidths.set(character, width);
+      }
       return {width: character.trim() ? width : width * wordSpacing + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)};
     }
     let glyph = primary;
@@ -1682,6 +1708,11 @@ byId('replacementFile').onchange = async event => {
     replacementStatus.textContent = 'Conecte-se à internet para ler o texto da foto.';
     return;
   }
+  const fileError = photoFileError(file);
+  if (fileError) {
+    replacementStatus.textContent = fileError;
+    return;
+  }
   replacementStatus.textContent = 'Lendo a folha no seu aparelho…';
 
   const url = URL.createObjectURL(file);
@@ -1690,6 +1721,11 @@ byId('replacementFile').onchange = async event => {
     image.src = url;
     await image.decode();
     if (current !== replacementRequest) return;
+    const dimensionsError = photoDimensionsError(image);
+    if (dimensionsError) {
+      replacementStatus.textContent = dimensionsError;
+      return;
+    }
     const source = photoCanvas(image);
     const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
     const worker = handwritingReader();
@@ -1916,6 +1952,11 @@ async function reopenSheet(sheet) {
   stopReading();
   try {
     const samples = await restoreFont(sheet.samples);
+    if (current !== request) return;
+    if (!await studioProjects.flushProject()) {
+      historyStatus.textContent = 'O projeto atual não pôde ser salvo. Tente novamente antes de abrir esta folha.';
+      return;
+    }
     if (current !== request) return;
     document.dispatchEvent(new Event('traco:history-open'));
     clearManuscriptReview();
