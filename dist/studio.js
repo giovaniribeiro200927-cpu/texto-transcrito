@@ -567,6 +567,47 @@ const studioProjects = (() => {
     editRevision++;
     queueMicrotask(resetTextHistory);
   });
+  const preview = byId('documento');
+  const zoom = byId('previewZoom');
+  const fullscreen = byId('fullscreenPreview');
+  function expandedPreview() {
+    return document.fullscreenElement === preview || preview.classList.contains('focused-preview');
+  }
+
+  function updateFullscreen() {
+    fullscreen.setAttribute('aria-pressed', String(expandedPreview()));
+    fullscreen.textContent = expandedPreview() ? 'Sair da tela cheia' : 'Tela cheia';
+  }
+
+  async function exitFullscreen() {
+    preview.classList.remove('focused-preview');
+    document.body.classList.remove('focused-preview-open');
+    if (document.fullscreenElement === preview) await document.exitFullscreen().catch(() => {});
+    updateFullscreen();
+  }
+
+  zoom.onchange = () => byId('previewPaperBed').style.setProperty('--preview-zoom', `${Number(zoom.value) * 100}%`);
+  fullscreen.onclick = async () => {
+    if (expandedPreview()) {
+      await exitFullscreen();
+      return;
+    }
+    try {
+      await preview.requestFullscreen();
+    } catch {
+      preview.classList.add('focused-preview');
+      document.body.classList.add('focused-preview-open');
+    }
+    updateFullscreen();
+  };
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && preview.classList.contains('focused-preview')) {
+      void exitFullscreen();
+      fullscreen.focus();
+    }
+  });
+  window.addEventListener('hashchange', () => { if (expandedPreview()) void exitFullscreen(); });
   window.addEventListener('hashchange', routeStudio);
   refreshVersions();
   routeStudio();

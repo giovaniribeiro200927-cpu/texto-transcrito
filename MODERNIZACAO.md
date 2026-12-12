@@ -153,3 +153,9 @@ A auditoria automatizada com axe-core 4.11.1 verificou 12 telas e estados, inclu
 A bateria de robustez roda no Chromium, Firefox e WebKit via Playwright. O servidor do teste simula os cabeçalhos recomendados. O WebKit do Playwright no Linux verifica o motor do navegador. A instalação, a câmera e os leitores de tela em aparelhos físicos requerem um teste separado.
 
 As instruções para os cabeçalhos e a verificação de homologação estão em [PUBLICACAO.md](PUBLICACAO.md). Para repetir a auditoria, instale Playwright e axe-core no ambiente de teste e rode `node tests/accessibility-smoke.cjs`. Para verificar outros motores com `tests/hardening-smoke.cjs`, use `TRACO_FIREFOX=1` ou `TRACO_WEBKIT=1` com o navegador correspondente instalado.
+
+### Visualização e expressões na linha
+
+A prévia oferece zoom de 75% a 200% e tela cheia. Navegadores sem a API de tela cheia usam uma visualização ampliada no próprio Studio. Esses controles se aplicam à tela. As dimensões de impressão e exportação continuam definidas pelo documento ou pelo diálogo de exportação.
+
+O painel de matemática pode inserir expressões no meio do texto com delimitadores `\(...\)`. Fórmulas maiores podem ser reduzidas para caber na linha. O diagrama simples de duas etapas usa duas caixas e uma seta, na mesma prévia e nas exportações. Tabelas e diagramas usam uma linha própria.

@@ -1548,7 +1548,7 @@ function render(demo) {
 
   function* layoutTokens() {
     const splitText = /↡|\n|[^\S\n]+|[^\s↡]+/gu;
-    if (!mathEnabled || !draft.includes('\\[')) {
+    if (!mathEnabled || (!draft.includes('\\[') && !draft.includes('\\('))) {
       yield* draft.match(splitText) ?? [];
       return;
     }
@@ -1565,7 +1565,18 @@ function render(demo) {
       } else if (row.trim().startsWith('\\[')) {
         invalidFormulas++;
       }
-      yield* row.match(splitText) ?? [];
+      let end = 0;
+      for (const inline of row.matchAll(/\\\((.+?)\\\)/gu)) {
+        yield* row.slice(end, inline.index).match(splitText) ?? [];
+        try {
+          yield {formula: mathLayout.parse(inline[1]), inline: true};
+        } catch {
+          invalidFormulas++;
+          yield* inline[0].match(splitText) ?? [];
+        }
+        end = inline.index + inline[0].length;
+      }
+      yield* row.slice(end).match(splitText) ?? [];
       if (index < lines.length - 1) yield '\n';
     }
   }
@@ -1595,13 +1606,38 @@ function render(demo) {
     y += rows * line;
   }
 
+  function paintInlineFormula(tree) {
+    const block = mathLayout.measure(ctx, tree, size * .86);
+    const fit = Math.min(1, (limit - margin) / block.width,
+      size * .83 / block.ascent, Math.max(size * .22, line - size) / block.descent);
+    if (fit < .8) reducedFormulas++;
+    const width = block.width * fit;
+    if (x + width > limit && x > margin) nextLine();
+    if (y > pageHeight - margin) newPage();
+    if (pageLimitReached) return;
+    if (drawPage) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(fit, fit);
+      ctx.fillStyle = inkCSS;
+      ctx.strokeStyle = inkCSS;
+      block.draw(ctx, 0, 0);
+      ctx.restore();
+    }
+    x += width;
+  }
+
   newPage();
 
   renderText: for (const token of layoutTokens()) {
     if (pageLimitReached) break;
     if (token === '↡') { newPage(); continue; }
     if (token === '\n') { nextLine(); continue; }
-    if (typeof token === 'object') { paintFormula(token.formula); continue; }
+    if (typeof token === 'object') {
+      if (token.inline) paintInlineFormula(token.formula);
+      else paintFormula(token.formula);
+      continue;
+    }
     if (y > pageHeight - margin) newPage();
     if (pageLimitReached) break;
     const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));

@@ -351,3 +351,15 @@ button, .button { border-radius: 8px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media print { .visually-hidden { display: none !important; } }
 #settingsPanel h2, #historyPanel h2 { margin: 14px 0 6px; font-size: 1rem; }
+
+.preview-display { padding: 0 16px 12px; }
+.preview-display select { width: auto; }
+@media screen {
+  #previewPaperBed { overflow: auto; }
+  #previewPaperBed #pages { width: var(--preview-zoom, 100%); margin-inline: auto; }
+  #documento:fullscreen, #documento.focused-preview { overflow: auto; width: 100%; height: 100%; background: var(--surface); }
+  #documento.focused-preview { position: fixed; inset: 0; z-index: 25; border-radius: 0; }
+  body.focused-preview-open { overflow: hidden; }
+  :is(#documento:fullscreen, #documento.focused-preview) #previewPaperBed { max-width: 960px; margin-inline: auto; }
+}
+@media print { .preview-display { display: none !important; } }

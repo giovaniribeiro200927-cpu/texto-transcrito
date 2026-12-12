@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=12">
+  <link rel="stylesheet" href="studio.css?v=13">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#4f46c9">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -35,13 +35,13 @@
   <script src="handwriting.js?v=5" defer></script>
   <script src="grid-detection.js?v=1" defer></script>
   <script src="letter-variation.js?v=1" defer></script>
-  <script src="math-layout.js?v=1" defer></script>
-  <script src="app.js?v=29" defer></script>
+  <script src="math-layout.js?v=2" defer></script>
+  <script src="app.js?v=30" defer></script>
   <script src="calibration.js?v=2" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
-  <script src="studio.js?v=9" defer></script>
-  <script src="math-editor.js?v=1" defer></script>
+  <script src="studio.js?v=10" defer></script>
+  <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=1" defer></script>
   <script src="document-export.js?v=1" defer></script>
   <script src="studio-backup.js?v=1" defer></script>
@@ -551,6 +551,7 @@
               <option value="power">Potência</option>
               <option value="subscript">Índice inferior</option>
               <option value="matrix">Tabela ou matriz</option>
+              <option value="flow">Diagrama de duas etapas</option>
             </select>
             <label for="mathFirst" id="mathFirstLabel">Expressão</label>
             <input type="text" id="mathFirst" maxlength="280" autocomplete="off" spellcheck="false" required>
@@ -558,6 +559,7 @@
             <input type="text" id="mathSecond" maxlength="280" autocomplete="off" spellcheck="false" hidden>
             <div id="mathSymbols" class="actions" aria-label="Símbolos matemáticos"></div>
             <p class="note" id="mathHint"></p>
+            <label class="check-option"><input type="checkbox" id="mathInline"> Inserir na mesma linha do texto</label>
             <canvas id="mathFormulaPreview" aria-hidden="true" hidden></canvas>
             <p class="note" id="mathFeedback" role="status"></p>
             <button type="submit" class="primary">Inserir no documento</button>
@@ -733,7 +735,15 @@
     <p id="mathRenderStatus" class="step-desc" role="status"></p>
     <p id="previewSource" class="step-desc">Caligrafia da sua foto</p>
     <p id="missing" role="status"></p>
-    <div class="paper-bed">
+    <div class="actions preview-display" aria-label="Visualização do documento">
+      <label for="previewZoom">Zoom</label>
+      <select id="previewZoom">
+        <option value="0.75">75%</option><option value="1" selected>Ajustar à largura</option>
+        <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
+      </select>
+      <button type="button" id="fullscreenPreview" aria-pressed="false">Tela cheia</button>
+    </div>
+    <div class="paper-bed" id="previewPaperBed">
       <div id="pages" aria-label="Páginas geradas"></div>
     </div>
   </section>

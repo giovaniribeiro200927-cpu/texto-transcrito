@@ -57,6 +57,7 @@ const mathLayout = (() => {
       if (command === 'sqrt') return {type:'root', body:group(depth)};
       if (command === 'root') return {type:'root', index:group(depth), body:group(depth)};
       if (command === 'matrix') return matrix(depth);
+      if (command === 'flow') return {type:'flow', first:group(depth), second:group(depth)};
       if (Object.hasOwn(symbols, command)) return {type:'text', value:symbols[command]};
       throw new Error(`Comando desconhecido: \\${command}.`);
     }
@@ -164,6 +165,29 @@ const mathLayout = (() => {
           top?.draw(ctx,x + base.width,y + up);
           bottom?.draw(ctx,x + base.width,y + down);
         });
+    }
+
+    if (tree.type === 'flow') {
+      const first = measureAt(tree.first);
+      const second = measureAt(tree.second);
+      const pad = size * .25;
+      const gap = size * 1.6;
+      const ascent = Math.max(first.ascent, second.ascent) + pad;
+      const descent = Math.max(first.descent, second.descent) + pad;
+      const leftWidth = first.width + 2 * pad;
+      const rightWidth = second.width + 2 * pad;
+      return box(leftWidth + gap + rightWidth, ascent, descent, (ctx, x, y) => {
+        const right = x + leftWidth + gap;
+        const axis = y + (descent - ascent) / 2;
+        ctx.lineWidth = Math.max(.8, size * .055);
+        ctx.strokeRect(x, y - ascent, leftWidth, ascent + descent);
+        ctx.strokeRect(right, y - ascent, rightWidth, ascent + descent);
+        rule(ctx, x + leftWidth + pad, axis, right - pad, axis);
+        rule(ctx, right - pad, axis, right - 2 * pad, axis - pad);
+        rule(ctx, right - pad, axis, right - 2 * pad, axis + pad);
+        first.draw(ctx, x + pad, y);
+        second.draw(ctx, right + pad, y);
+      });
     }
 
     const rows = tree.rows.map(row => row.map(cell => measureAt(cell, .86)));

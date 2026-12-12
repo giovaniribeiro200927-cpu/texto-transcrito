@@ -12,6 +12,7 @@
     root: ['Radicando', 'Índice da raiz (opcional)', 'Deixe o índice vazio para uma raiz quadrada.'],
     power: ['Base', 'Expoente', 'Ex.: 2 na base e n+1 no expoente.'],
     subscript: ['Base', 'Índice inferior', 'Ex.: H na base e 2 no índice.'],
+    flow: ['Texto da primeira caixa', 'Texto da segunda caixa', 'Cria duas caixas ligadas por uma seta.'],
     matrix: ['Células da tabela', '', 'Separe colunas com & e linhas com ;. Ex.: 1&2;3&4'],
   };
   let activeField = first;
@@ -25,6 +26,7 @@
       case 'root': return b ? `\\root{${b}}{${a}}` : `\\sqrt{${a}}`;
       case 'power': return `{${a}}^{${b}}`;
       case 'subscript': return `{${a}}_{${b}}`;
+      case 'flow': return `\\flow{${a}}{${b}}`;
       case 'matrix': return `\\matrix{${a}}`;
       default: return a;
     }
@@ -59,6 +61,7 @@
     byId('mathSecondLabel').textContent = secondLabel;
     byId('mathSecondLabel').hidden = second.hidden = !secondLabel;
     second.required = Boolean(secondLabel && kind.value !== 'root');
+    byId('mathInline').disabled = ['matrix','flow'].includes(kind.value);
     byId('mathHint').textContent = hint;
     if (second.hidden) activeField = first;
     updatePreview();
@@ -100,7 +103,8 @@
     const {selectionStart: start, selectionEnd: end, value} = editor;
     const before = start > 0 && value[start - 1] !== '\n' ? '\n' : '';
     const after = end < value.length && value[end] === '\n' ? '' : '\n';
-    const block = `${before}\\[${source}\\]${after}`;
+    const block = byId('mathInline').checked && !['matrix','flow'].includes(kind.value)
+      ? `\\(${source}\\)` : `${before}\\[${source}\\]${after}`;
     if (value.length - (end - start) + block.length > editor.maxLength) {
       feedback.textContent = 'A expressão excede o limite de caracteres do documento.';
       return;
