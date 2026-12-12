@@ -1,4 +1,4 @@
-const { chromium, firefox } = require('playwright');
+const { chromium, firefox, webkit } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -11,11 +11,20 @@ const path = require('node:path');
     const ext = path.extname(file);
     const location = path.join(__dirname, '../dist', file);
     if (!types[ext] || !fs.existsSync(location)) return res.writeHead(404).end();
-    res.writeHead(200, {'Content-Type': types[ext] + '; charset=utf-8'}).end(fs.readFileSync(location));
+    const headers = {
+      'Content-Type':types[ext], 'X-Content-Type-Options':'nosniff',
+      'Cache-Control':'no-cache',
+    };
+    if (ext === '.html') Object.assign(headers, {
+      'Content-Security-Policy':"frame-ancestors 'self'",
+      'Referrer-Policy':'strict-origin-when-cross-origin',
+      'Permissions-Policy':'camera=(self), microphone=(), geolocation=()',
+    });
+    res.writeHead(200, headers).end(fs.readFileSync(location));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const engine = process.env.TRACO_FIREFOX === '1' ? firefox : chromium;
-  const browser = engine === firefox ? await firefox.launch() : await chromium.launch({executablePath: process.env.TRACO_CHROMIUM, args:['--no-sandbox','--disable-crashpad-for-testing','--no-zygote','--single-process']});
+  const engine = process.env.TRACO_WEBKIT === '1' ? webkit : process.env.TRACO_FIREFOX === '1' ? firefox : chromium;
+  const browser = engine !== chromium ? await engine.launch() : await chromium.launch({executablePath: process.env.TRACO_CHROMIUM, args:['--no-sandbox','--disable-crashpad-for-testing','--no-zygote','--single-process']});
   try {
     const base = 'http://127.0.0.1:' + server.address().port;
     const page = await browser.newPage({viewport:{width:1440,height:1000}, colorScheme:'light'});
@@ -27,6 +36,10 @@ const path = require('node:path');
       document.addEventListener('securitypolicyviolation', event => recordViolation(event.effectiveDirective));
     });
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType:'text/css', body:''}));
+    const landing = await page.goto(base+'/#constructor');
+    assert.equal(landing.headers()['content-security-policy'],"frame-ancestors 'self'");
+    assert.equal(landing.headers()['x-content-type-options'],'nosniff');
+    await page.getByRole('heading',{name:/Sua letra/}).waitFor();
     await page.goto(base+'/#step1');
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),/default-src 'none'/);
     await page.locator('#goCapture').click();
@@ -84,6 +97,13 @@ const path = require('node:path');
     await page.reload();
     await page.getByRole('button',{name:/Continuar · Projeto em revisão/}).click();
     assert.equal(await page.locator('#draft').inputValue(),'Texto durante a falha.');
+    const exportEvent = page.waitForEvent('download');
+    await page.locator('#png').click();
+    const png = fs.readFileSync(await (await exportEvent).path());
+    assert.equal(png.subarray(1,4).toString(),'PNG');
+    await page.emulateMedia({media:'print'});
+    assert.equal(await page.locator('#studioNav').isVisible(),false);
+    assert.equal(await page.locator('#pages canvas').first().isVisible(),true);
     assert.deepEqual(violations,[]);
     assert.deepEqual(errors,[]);
     console.log(`OK (${engine.name()}): CSP, validação de fotos, escrita após falha de armazenamento e ${metrics.measurements} medições em ${metrics.pages} páginas.`);

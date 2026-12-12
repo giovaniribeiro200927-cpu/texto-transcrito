@@ -329,6 +329,14 @@ const studioProjects = (() => {
     location.hash = glyphs.size ? '#step2' : '#step1';
   }
 
+  const routeTitles = {
+    projetos: 'Projetos do Traço Studio', fontes: 'Caligrafias do Traço Studio',
+    biblioteca: 'Biblioteca do Traço Studio', historico: 'Histórico do Traço Studio',
+    configuracoes: 'Configurações do Traço Studio', ajuda: 'Ajuda do Traço Studio',
+    novo: 'Novo projeto no Traço Studio', digitalizar: 'Digitalização no Traço Studio',
+    step1: 'Caligrafia no Traço Studio', step2: 'Editor do Traço Studio',
+    personalizar: 'Personalização do documento', documento: 'Documento manuscrito',
+  };
   let focusRoute;
   document.addEventListener('click', event => {
     const link = event.target.closest('a[href^="#"]');
@@ -347,8 +355,11 @@ const studioProjects = (() => {
 
   function routeStudio() {
     const route = location.hash.slice(1);
-    const active = locationPanels[route];
+    const active = Object.hasOwn(locationPanels, route) ? locationPanels[route] : undefined;
     const landing = !active;
+    const routeTitle = byId('studioRouteTitle');
+    routeTitle.textContent = Object.hasOwn(routeTitles, route) ? routeTitles[route] : '';
+    routeTitle.hidden = !routeTitle.textContent;
     byId('landing').hidden = !landing;
     byId('studioLayout').hidden = landing;
     byId('skipContent').href = landing ? '#landingMain' : '#estudio';

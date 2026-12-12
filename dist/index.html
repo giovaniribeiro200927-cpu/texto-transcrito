@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=11">
+  <link rel="stylesheet" href="studio.css?v=12">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#4f46c9">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -40,7 +40,7 @@
   <script src="calibration.js?v=2" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
-  <script src="studio.js?v=8" defer></script>
+  <script src="studio.js?v=9" defer></script>
   <script src="math-editor.js?v=1" defer></script>
   <script src="notebooks.js?v=1" defer></script>
   <script src="document-export.js?v=1" defer></script>
@@ -127,6 +127,7 @@
     <a href="#historico">Histórico</a><a href="#configuracoes">Configurações</a><a href="#ajuda">Ajuda</a>
   </nav>
   <main class="shell" id="estudio" tabindex="-1">
+    <h1 id="studioRouteTitle" class="visually-hidden" hidden></h1>
     <section id="dashboard" aria-labelledby="dashboardTitle">
       <div class="dashboard-intro">
         <p class="product-line">Visão geral</p>
@@ -258,14 +259,14 @@
           <p id="settingsStatus" role="status"></p>
         </form>
         <section aria-labelledby="installTitle">
-          <h3 id="installTitle">Instalação e modo offline</h3>
+          <h2 id="installTitle">Instalação e modo offline</h2>
           <p id="offlineStatus" role="status">Verificando a disponibilidade offline…</p>
           <p>Depois da primeira visita com conexão, use projetos, modelos, cadernos e exportações sem internet. Para ler texto automaticamente de fotos, conecte-se à internet. A folha modelo e os recortes manuais funcionam offline.</p>
           <p id="installHint">Quando disponível, use Instalar aplicativo ou Adicionar à Tela de Início no menu do navegador.</p>
           <button type="button" id="installStudio" class="primary" hidden>Instalar Traço Studio</button>
         </section>
         <section aria-labelledby="backupTitle">
-          <h3 id="backupTitle">Backup e recuperação</h3>
+          <h2 id="backupTitle">Backup e recuperação</h2>
           <p>Guarde uma cópia dos projetos, caligrafias, modelos de papel, cadernos e preferências em um arquivo JSON.</p>
           <p>O arquivo inclui textos e amostras de caligrafia. Guarde-o em um local privado. Os arquivos são processados no navegador.</p>
           <div class="actions">
@@ -283,9 +284,9 @@
       </details>
       <details class="lobby-panel" id="historyPanel">
         <summary>Histórico</summary>
-        <h3>Fontes recentes</h3>
+        <h2>Fontes recentes</h2>
         <div id="recentFonts" class="lobby-history"></div>
-        <h3>Folhas recentes</h3>
+        <h2>Folhas recentes</h2>
         <p>Até 10 folhas exportadas ou enviadas para impressão ficam neste navegador.</p>
         <div id="recentSheets" class="lobby-history"></div>
         <p id="historyStatus" role="status"></p>

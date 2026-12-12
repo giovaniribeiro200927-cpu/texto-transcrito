@@ -145,3 +145,11 @@ A revisão adicionou uma política de segurança de conteúdo às páginas está
 A captura e a reescrita validam fotos vazias, tipos de arquivo, o limite de 25 MB antes da decodificação e o limite de 60 megapixels após a abertura. A repetição de caracteres com fonte de apoio reutiliza a medida do glifo no mesmo desenho. Em um documento de teste com 4.500 caracteres repetidos, o Canvas fez cinco medições para três páginas. O fluxo de troca de projeto, abertura de histórico e atualização tenta recuperar uma gravação que falhou antes de seguir.
 
 A bateria do Chromium inclui o Studio, cadernos, matemática, fontes dinâmicas, backup, OCR, exportações e offline. O teste `tests/hardening-smoke.cjs` passou no Chromium e no Firefox. No Firefox, execute com `TRACO_FIREFOX=1` e o navegador do Playwright instalado. A revisão cobre a política, os limites de imagem, a renderização e a persistência após falha simulada. Safari, instalação em aparelhos físicos e leitores de tela seguem pendentes.
+
+### Acessibilidade e compatibilidade pré-publicação
+
+A auditoria automatizada com axe-core 4.11.1 verificou 12 telas e estados, incluindo tema escuro, largura de 320 px, edição, diálogos e política de privacidade. A revisão corrigiu os títulos principais das rotas internas e a sequência dos títulos de Configurações e Histórico. URLs internas desconhecidas voltam à página inicial.
+
+A bateria de robustez roda no Chromium, Firefox e WebKit via Playwright. O servidor do teste simula os cabeçalhos recomendados. O WebKit do Playwright no Linux verifica o motor do navegador. A instalação, a câmera e os leitores de tela em aparelhos físicos requerem um teste separado.
+
+As instruções para os cabeçalhos e a verificação de homologação estão em [PUBLICACAO.md](PUBLICACAO.md). Para repetir a auditoria, instale Playwright e axe-core no ambiente de teste e rode `node tests/accessibility-smoke.cjs`. Para verificar outros motores com `tests/hardening-smoke.cjs`, use `TRACO_FIREFOX=1` ou `TRACO_WEBKIT=1` com o navegador correspondente instalado.
