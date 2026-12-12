@@ -1,38 +1,8 @@
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 const byId = id => document.getElementById(id);
 
-const studioLinks = document.querySelectorAll('.masthead nav a');
-
-function markStudioSection() {
-  const section = [...studioLinks].find(link => !link.hidden && link.hash === location.hash);
-  for (const link of studioLinks) {
-    if (link === (section ?? studioLinks[0])) link.setAttribute('aria-current', 'location');
-    else link.removeAttribute('aria-current');
-  }
-}
-
-function showStudioRoute() {
-  const hash = location.hash;
-  const atStudio = ['#step1', '#step2', '#documento'].includes(hash);
-  const workspace = byId('workspace');
-  const changed = workspace.hidden === atStudio;
-  byId('inicio').hidden = atStudio;
-  workspace.hidden = !atStudio;
-  markStudioSection();
-
-  if (changed && atStudio) {
-    const target = byId(hash.slice(1));
-    (target.hidden ? byId('step1') : target).scrollIntoView();
-  } else if (changed) {
-    byId("inicio").scrollIntoView();
-  }
-}
-
-window.addEventListener('hashchange', showStudioRoute);
-showStudioRoute();
-
-byId('inicio').addEventListener('click', event => {
-  const link = event.target.closest('a');
+document.addEventListener('click', event => {
+  const link = event.target.closest('.lobby-option');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const replacement = link.id === 'replaceEntry';
   byId('replacementHint').hidden = !replacement;
@@ -54,36 +24,8 @@ byId('inicio').addEventListener('click', event => {
   }
 });
 
-const lobbySearch = byId('lobbySearch');
-const lobbyFilters = document.querySelectorAll('.lobby-filters button');
-const lobbyCards = document.querySelectorAll('.lobby-option');
-let lobbyCategory = 'all';
-
 function searchKey(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
-}
-
-function filterLobby() {
-  const terms = searchKey(lobbySearch.value).trim().split(/\s+/u);
-  let matches = 0;
-  for (const card of lobbyCards) {
-    const label = searchKey(card.querySelector('strong').textContent);
-    const searchable = label + (card.dataset.pattern === 'lined' ? ' pautado pauta' : '');
-    const inCategory = lobbyCategory === 'all' || lobbyCategory === card.dataset.kind;
-    card.hidden = !inCategory || !terms.every(term => searchable.includes(term));
-    if (!card.hidden) matches++;
-  }
-  byId('lobbyEmpty').hidden = matches !== 0;
-  byId('lobbyOptions').scrollLeft = 0;
-}
-
-lobbySearch.addEventListener('input', filterLobby);
-for (const button of lobbyFilters) {
-  button.addEventListener('click', () => {
-    lobbyCategory = button.dataset.category;
-    for (const option of lobbyFilters) option.setAttribute('aria-pressed', String(option === button));
-    filterLobby();
-  });
 }
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -109,6 +51,11 @@ const photo  = byId('photo');
 const photoContext = photo.getContext('2d', { willReadFrequently: true });
 const corners = [];
 let sourceImage;
+let captureSource;
+
+function calibrationEvent(step) {
+  document.dispatchEvent(new CustomEvent('traco:calibration', {detail: step}));
+}
 let request = 0;
 let reader;
 let reading = false;
@@ -117,6 +64,7 @@ let manuscriptImage;
 let recognition = [];
 let automaticSamples = new Map();
 const manualSamples = new Map();
+const reviewSources = new WeakMap();
 const cropCorners = [];
 const manualPhoto = byId('manualPhoto');
 
@@ -164,8 +112,10 @@ function download(element, name) {
 
 // ─── Contador de caracteres ───────────────────────────────────────────────────
 function updateCharCount() {
-  const len = byId('draft').value.length;
-  byId('charCount').textContent = len.toLocaleString('pt-BR');
+  const text = byId('draft').value;
+  const words = text.replaceAll('↡', ' ').trim().match(/\S+/gu)?.length ?? 0;
+  byId('charCount').textContent = text.length.toLocaleString('pt-BR');
+  byId('wordCount').textContent = `${words.toLocaleString('pt-BR')} ${words === 1 ? 'palavra' : 'palavras'}`;
 }
 byId('draft').addEventListener('input', updateCharCount);
 updateCharCount();
@@ -180,7 +130,7 @@ function setStepDone(stepId, badgeId) {
 }
 
 // ─── Baixar folha modelo ──────────────────────────────────────────────────────
-byId('template').onclick = () => {
+function calibrationSheet() {
   const symbols = selectedTemplate();
   const rows = Math.ceil(symbols.length / columns);
   const sheet = canvas(1120, Math.max(1584, 296 + rows * cellHeight));
@@ -261,7 +211,27 @@ byId('template').onclick = () => {
   });
   ctx.textAlign = 'left';
 
-  download(sheet, symbols === mathTemplate ? 'Traco-Folha-Matematica.png' : 'Traco-Folha-Modelo.png');
+  return sheet;
+}
+
+byId('template').onclick = () => download(calibrationSheet(), selectedTemplate() === mathTemplate
+  ? 'Traco-Folha-Matematica.png' : 'Traco-Folha-Modelo.png');
+
+byId('printTemplate').onclick = () => {
+  const printable = byId('calibrationPrint');
+  const format = byId('printPageFormat');
+  const previous = format.textContent;
+  printable.replaceChildren(calibrationSheet());
+  printable.hidden = false;
+  document.body.classList.add('printing-calibration');
+  format.textContent = '@page { size: A4; margin: 0; }';
+  window.addEventListener('afterprint', () => {
+    printable.hidden = true;
+    printable.replaceChildren();
+    document.body.classList.remove('printing-calibration');
+    format.textContent = previous;
+  }, {once: true});
+  window.print();
 };
 
 // ─── Exibir foto com marcadores de canto ─────────────────────────────────────
@@ -342,6 +312,7 @@ function updateSourceMode() {
   byId('sourceGuide').hidden = manuscript;
   byId('manuscriptGuide').hidden = !manuscript;
   byId('template').hidden = manuscript;
+  byId('printTemplate').hidden = manuscript;
   byId('uploadLabel').textContent = manuscript ? 'Enviar foto do caderno' : 'Enviar foto da folha modelo';
 }
 
@@ -351,6 +322,8 @@ byId('sourceMode').onchange = () => {
   clearManuscriptReview();
   byId('alignment').hidden = true;
   updateSourceMode();
+  captureSource = undefined;
+  calibrationEvent('prepare');
   setStatus('Envie uma foto para criar amostras da sua letra.');
 };
 
@@ -368,6 +341,7 @@ function validLetter(value) {
 function updateApplyButton() {
   const grid = byId('sampleGrid');
   const selected = grid.querySelectorAll('input:checked').length;
+  document.dispatchEvent(new Event('traco:sample-selection'));
   byId('applySamples').disabled = !selected;
   byId('sampleSelection').textContent = grid.childElementCount
     ? `${selected} de ${grid.childElementCount} amostras selecionadas.`
@@ -376,16 +350,20 @@ function updateApplyButton() {
 
 function showSampleCards() {
   const grid = byId('sampleGrid');
-  const previous = new Map([...grid.children].map(card => [card.dataset.character, card]));
+  const previous = new Map([...grid.children].map(card => [card.dataset.sampleId, card]));
   grid.replaceChildren();
-  const samples = new Map([...automaticSamples, ...manualSamples]);
-  for (const [character, glyph] of samples) {
+  const samples = [
+    ...[...automaticSamples].flatMap(([character, glyph]) => glyphSamples(glyph).map((sample, i) => [character, sample, i, false])),
+    ...[...manualSamples].flatMap(([character, recuts]) => recuts.map((sample, i) => [character, sample, i, true])),
+  ];
+  for (const [character, glyph, index, manual] of samples) {
     const card = document.createElement('div');
     card.className = 'sample-card';
     card.dataset.character = character;
-    card.dataset.manual = String(manualSamples.has(character));
+    card.dataset.sampleId = `${manual ? 'manual' : 'ocr'}:${character}:${index}`;
+    reviewSources.set(card, glyph);
     const img = document.createElement('img');
-    img.src = glyph.image.toDataURL();
+    img.src = glyphPNG(glyph.image);
     img.alt = 'Recorte da foto';
     const letter = document.createElement('input');
     letter.type = 'text';
@@ -393,15 +371,36 @@ function showSampleCards() {
     letter.maxLength = 3;
     letter.autocomplete = 'off';
     letter.spellcheck = false;
-    letter.setAttribute('aria-label', `Corrigir rótulo do recorte sugerido para ${character}`);
+    const sampleLabel = `${character}, ${manual ? 'recorte manual' : 'recorte automático'} ${index + 1}`;
+    letter.setAttribute('aria-label', `Corrigir rótulo: ${sampleLabel}`);
     const check = document.createElement('input');
     check.type = 'checkbox';
-    check.setAttribute('aria-label', `Usar recorte sugerido para ${character}`);
-    const old = previous.get(character);
-    const keep = old?.dataset.manual === card.dataset.manual && old.querySelector('img').src === img.src;
+    check.setAttribute('aria-label', `Usar amostra: ${sampleLabel}`);
+    const old = previous.get(card.dataset.sampleId);
+    const keep = old?.querySelector('img').src === img.src;
     letter.value = keep ? old.querySelector('input[type="text"]').value : character;
-    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manualSamples.has(character) || glyph.suggested === true;
-    card.append(img, letter, check);
+    check.checked = keep ? old.querySelector('input[type="checkbox"]').checked : manual || (index === 0 && glyph.suggested === true);
+    const adjustments = document.createElement('details');
+    adjustments.className = 'sample-adjustments';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Ajustar';
+    adjustments.append(summary);
+    for (const [name, title, min, max, initial] of [
+      ['width', 'Largura (%)', 70, 130, 100],
+      ['baseline', 'Altura na linha (%)', -20, 20, 0],
+    ]) {
+      const field = document.createElement('label');
+      field.textContent = title;
+      const slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = min;
+      slider.max = max;
+      slider.dataset.adjustment = name;
+      slider.value = keep ? old.querySelector(`[data-adjustment="${name}"]`).value : initial;
+      field.append(slider);
+      adjustments.append(field);
+    }
+    card.append(img, letter, check, adjustments);
     grid.append(card);
   }
   updateApplyButton();
@@ -444,9 +443,20 @@ byId('copyTranscription').onclick = () => {
   draft.value = (previous + transcription).slice(0, draft.maxLength);
   updateCharCount();
   render();
+  document.dispatchEvent(new Event('traco:draft'));
   byId('copyTranscription').disabled = true;
   byId('sampleSummary').textContent = 'Leitura copiada para o documento. Confira os recortes e selecione as letras para ativar sua caligrafia.';
 };
+function reviewedGlyph(card) {
+  const glyph = reviewSources.get(card);
+  const width = Number(card.querySelector('[data-adjustment="width"]').value);
+  const baseline = Number(card.querySelector('[data-adjustment="baseline"]').value);
+  if (!baseline && width === 100) return {image: glyph.image, baseline: glyph.baseline};
+  const image = canvas(Math.max(1, Math.round(glyph.image.width * width / 100)), glyph.image.height);
+  image.getContext('2d').drawImage(glyph.image, 0, 0, image.width, image.height);
+  return {image, baseline: glyph.baseline + image.height * baseline / 100};
+}
+
 byId('sampleGrid').onchange = updateApplyButton;
 byId('applySamples').onclick = () => {
   const checked = [...byId('sampleGrid').querySelectorAll('input:checked')];
@@ -456,22 +466,25 @@ byId('applySamples').onclick = () => {
     const card = input.closest('.sample-card');
     const label = card.querySelector('input[type="text"]');
     const character = validLetter(label.value);
-    if (!character || selected.has(character)) {
-      byId('sampleSummary').textContent = character
-        ? `Você marcou dois recortes para ${character}. Deixe só um deles selecionado.`
-        : 'Digite um único caractere válido para cada recorte marcado.';
+    if (!character) {
+      byId('sampleSummary').textContent = 'Digite um único caractere válido para cada recorte marcado.';
       label.focus();
       return;
     }
-    const suggested = card.dataset.character;
-    selected.set(character, manualSamples.get(suggested) ?? automaticSamples.get(suggested));
+    const prior = selected.get(character);
+    if (prior && glyphSamples(prior).length >= glyphSampleLimit) {
+      byId('sampleSummary').textContent = `Selecione até ${glyphSampleLimit} amostras para ${character}.`;
+      input.focus();
+      return;
+    }
+    selected.set(character, combineGlyphSamples(prior, reviewedGlyph(card)));
   }
   if (reading) {
     request++;
     stopReading();
   }
-  activateGlyphs([...selected]);
-  clearManuscriptReview();
+  const keep = byId('keepSamples').checked;
+  activateGlyphs([...selected], keep, keep && byId('appendVariants').checked);
 };
 
 function updateManualCrop() {
@@ -519,7 +532,15 @@ byId('addCrop').onclick = () => {
     byId('manualStatus').textContent = 'O recorte ficou sem tinta. Marque os cantos ao redor da letra.';
     return;
   }
-  manualSamples.set(character, glyph);
+  const recuts = manualSamples.get(character) ?? [];
+  if (recuts.length >= glyphSampleLimit || (recuts.length && recuts.some(sample =>
+    sample.baseline === glyph.baseline && glyphPNG(sample.image) === glyphPNG(glyph.image)))) {
+    byId('manualStatus').textContent = recuts.length >= glyphSampleLimit
+      ? `Já há ${glyphSampleLimit} recortes manuais para ${character} nesta foto.`
+      : 'Esse recorte já foi adicionado. Selecione outra ocorrência na foto.';
+    return;
+  }
+  manualSamples.set(character, [...recuts, glyph]);
   byId('manualLetter').value = '';
   cropCorners.length = 0;
   updateManualCrop();
@@ -540,8 +561,8 @@ function rotatePhoto(source, angle) {
   return target;
 }
 
-function photoCanvas(image) {
-  const scale = Math.min(1, 1600 / Math.max(image.naturalWidth, image.naturalHeight));
+function photoCanvas(image, maxSide = 1600) {
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
   const source = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
   source.getContext('2d').drawImage(image, 0, 0, source.width, source.height);
   return source;
@@ -556,7 +577,7 @@ function handwritingReader() {
 }
 
 function readManuscript(image, current) {
-  const source = photoCanvas(image);
+  const source = image instanceof HTMLCanvasElement ? image : photoCanvas(image);
   const page = handwriting.prepare(source);
   manuscriptPage = page;
   manuscriptImage = source;
@@ -564,6 +585,11 @@ function readManuscript(image, current) {
   manualPhoto.height = source.height;
   byId('manualSamples').hidden = false;
   updateManualCrop();
+  byId('goManual').hidden = false;
+  if (!navigator.onLine) {
+    setStatus('Sem conexão para a leitura automática. Use o recorte manual ou a folha modelo.');
+    return;
+  }
   const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
   const failed = () => {
     if (current !== request) return;
@@ -621,6 +647,7 @@ function readManuscript(image, current) {
         byId('copyTranscription').disabled = !byId('transcription').value.trim();
         byId('manuscriptReview').hidden = false;
         showSampleReview();
+        calibrationEvent('review');
         const message = automaticSamples.size
           ? 'Imagem analisada. Confira os recortes das letras antes de aplicar.'
           : 'Texto reconhecido. Use o recorte manual se quiser adicionar letras desta foto.';
@@ -637,23 +664,68 @@ byId('readAsManuscript').onclick = () => {
   if (!sourceImage) return;
   byId('sourceMode').value = 'manuscript';
   byId('sourceMode').dispatchEvent(new Event('change'));
-  readManuscript(sourceImage, request);
+  captureSource = sourceImage;
+  calibrationEvent('process');
+  readManuscript(captureSource, request);
 };
 
 updateSourceMode();
 
 // ─── Carregar foto ────────────────────────────────────────────────────────────
-byId('file').onchange = async event => {
-  const selected = event.target.files[0];
+function inspectPhoto(image) {
+  const hints = [];
+  if (Math.min(image.naturalWidth, image.naturalHeight) < 480) {
+    hints.push('A foto tem baixa resolução. Uma imagem maior pode melhorar a leitura de letras pequenas.');
+  }
+  const scale = 128 / Math.max(image.naturalWidth, image.naturalHeight);
+  const thumbnail = canvas(Math.max(1, Math.round(image.naturalWidth * scale)), Math.max(1, Math.round(image.naturalHeight * scale)));
+  const context = thumbnail.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+  context.drawImage(image, 0, 0, thumbnail.width, thumbnail.height);
+  const {data} = context.getImageData(0, 0, thumbnail.width, thumbnail.height);
+  const values = [];
+  for (let i = 0; i < data.length; i += 4) values.push(.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]);
+  values.sort((first, second) => first - second);
+  const sample = quantile => values[Math.floor((values.length - 1) * quantile)];
+  if (sample(.85) < 112) hints.push('A foto parece escura. Se puder, refaça com luz uniforme.');
+  else if (sample(.95) - sample(.03) < 32) hints.push('O texto tem pouco contraste. Tente melhorar a iluminação e mantenha a câmera firme.');
+  return hints.join(' ');
+}
+
+function photoFileError(file) {
+  if (!file.size) return 'O arquivo está vazio. Escolha outra foto.';
+  if (file.size > 25 * 1024 * 1024) return 'A foto excede 25 MB. Reduza o tamanho do arquivo.';
+  if (file.type && (!file.type.startsWith('image/') || file.type === 'image/svg+xml')) {
+    return 'Escolha uma foto, como JPEG ou PNG.';
+  }
+  return '';
+}
+
+function photoDimensionsError(image) {
+  if (image.naturalWidth * image.naturalHeight > 60_000_000) {
+    return 'A foto excede 60 megapixels. Reduza a resolução ou envie um recorte.';
+  }
+  if (Math.min(image.naturalWidth, image.naturalHeight) < 80) {
+    return 'A imagem é pequena demais para distinguir as letras. Envie um recorte maior.';
+  }
+  return '';
+}
+
+async function loadCalibrationPhoto(selected) {
   if (!selected) return;
-  event.target.value = '';
+  const quality = byId('photoQuality');
+  quality.hidden = true;
   const current = ++request;
   stopReading();
   clearManuscriptReview();
   byId('alignment').hidden = true;
+  captureSource = undefined;
+  calibrationEvent('capture');
   const manuscript = byId('sourceMode').value === 'manuscript';
-  if (!selected.size) {
-    setStatus('O arquivo está vazio. Escolha a foto original e tente novamente.', 'error');
+  const fileError = photoFileError(selected);
+  if (fileError) {
+    setStatus(fileError, 'error');
     return;
   }
   const image   = new Image();
@@ -662,22 +734,15 @@ byId('file').onchange = async event => {
     image.src = url;
     await image.decode();
     if (current !== request) return;
-    if (Math.min(image.naturalWidth, image.naturalHeight) < 80) {
-      setStatus('A imagem é pequena demais para distinguir as letras. Envie a foto original ou um recorte maior.', 'error');
+    const dimensionsError = photoDimensionsError(image);
+    if (dimensionsError) {
+      setStatus(dimensionsError, 'error');
       return;
     }
-    if (manuscript) {
-      readManuscript(image, current);
-      return;
-    }
-    sourceImage = image;
-    const scale = Math.min(1, 1800 / Math.max(image.naturalWidth, image.naturalHeight));
-    photo.width  = Math.max(1, Math.round(image.naturalWidth  * scale));
-    photo.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    corners.length = 0;
-    byId('alignment').hidden = false;
-    setStatus('📸 Foto carregada. Marque os quatro cantos da grade da folha modelo.', 'info');
-    showPhoto();
+    quality.textContent = inspectPhoto(image);
+    quality.hidden = !quality.textContent;
+    captureSource = photoCanvas(image, manuscript ? 1600 : 1800);
+    processCalibration(captureSource, current);
   } catch {
     if (current === request) {
       const message = manuscript ? 'Não consegui abrir ou processar o arquivo. Se for HEIC, PDF ou um arquivo danificado, exporte a página como JPEG ou PNG.' : 'Não consegui abrir a foto. Tente JPEG ou PNG.';
@@ -686,7 +751,80 @@ byId('file').onchange = async event => {
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+function processCalibration(source, current) {
+  calibrationEvent('process');
+  if (byId('sourceMode').value === 'manuscript') {
+    readManuscript(source, current);
+    return;
+  }
+  sourceImage = source;
+  photo.width = source.width;
+  photo.height = source.height;
+  corners.length = 0;
+  byId('alignment').hidden = false;
+  setStatus('Foto carregada. Marque os quatro cantos da grade da folha modelo.');
+  showPhoto();
+  suggestCalibrationCorners(false);
+}
+
+function suggestCalibrationCorners(reportFailure) {
+  const currentSource = sourceImage;
+  const currentRequest = request;
+  const previousCorners = corners.slice();
+  requestAnimationFrame(() => {
+    if (currentRequest !== request || sourceImage !== currentSource
+      || corners.length !== previousCorners.length
+      || corners.some((corner, i) => corner !== previousCorners[i])) return;
+    const rows = Math.ceil(selectedTemplate().length / columns);
+    const points = findCalibrationCorners(currentSource, calibrationSheet(), rows);
+    if (points && hasTemplateGrid(currentSource.getContext('2d').getImageData(0, 0, photo.width, photo.height),
+      gridProjection(points), rows)) {
+      corners.splice(0, corners.length, ...points);
+      showPhoto();
+      setStatus('Cantos sugeridos. Confira a marcação e prossiga ou marque novamente.', 'success');
+    } else if (reportFailure) {
+      setStatus('A detecção não confirmou a grade. Você pode girar a foto ou marcar os cantos manualmente.');
+    }
+  });
+}
+
+byId('detectCorners').onclick = () => suggestCalibrationCorners(true);
+
+byId('rotateCapture').onclick = () => {
+  if (!captureSource) return;
+  const current = ++request;
+  stopReading();
+  clearManuscriptReview();
+  captureSource = rotatePhoto(captureSource, 90);
+  processCalibration(captureSource, current);
 };
+
+for (const id of ['file', 'cameraFile']) {
+  byId(id).onchange = event => {
+    const selected = event.target.files[0];
+    event.target.value = '';
+    void loadCalibrationPhoto(selected);
+  };
+}
+
+const captureZone = byId('captureZone');
+captureZone.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  captureZone.classList.add('dragging');
+});
+captureZone.addEventListener('dragleave', event => {
+  if (!captureZone.contains(event.relatedTarget)) captureZone.classList.remove('dragging');
+});
+captureZone.addEventListener('drop', event => {
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault();
+  captureZone.classList.remove('dragging');
+  if (event.dataTransfer.files.length === 1) void loadCalibrationPhoto(event.dataTransfer.files[0]);
+  else setStatus('Envie apenas uma foto por vez.', 'error');
+});
 
 // ─── Marcar cantos ────────────────────────────────────────────────────────────
 photo.onclick = event => {
@@ -706,7 +844,7 @@ photo.onclick = event => {
   }
   showPhoto();
   if (corners.length === 4) {
-    setStatus('✔ 4 cantos marcados. Clique em "Usar minha letra" para extrair.', 'success');
+    setStatus('✔ 4 cantos marcados. Clique em "Extrair para revisão" para continuar.', 'success');
   } else {
     setStatus(`📌 Canto ${corners.length} marcado. Marque o canto ${corners.length + 1}.`, 'info');
   }
@@ -717,6 +855,59 @@ byId('reset').onclick = () => {
   showPhoto();
   setStatus('↺ Marcação reiniciada. Toque nos cantos da grade.', 'info');
 };
+
+function addKeyboardMarker(surface, redraw) {
+  let cursor;
+  const moves = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]};
+  function paint() {
+    redraw();
+    if (!cursor) return;
+    const context = surface.getContext('2d');
+    const size = Math.max(8, Math.round(surface.width * .013));
+    context.save();
+    context.strokeStyle = '#28167a';
+    context.lineWidth = Math.max(2, size * .15);
+    context.shadowColor = '#fff';
+    context.shadowBlur = 3;
+    context.beginPath();
+    context.moveTo(cursor.x - size, cursor.y);
+    context.lineTo(cursor.x + size, cursor.y);
+    context.moveTo(cursor.x, cursor.y - size);
+    context.lineTo(cursor.x, cursor.y + size);
+    context.stroke();
+    context.restore();
+  }
+  surface.addEventListener('focus', () => {
+    cursor = {x: surface.width / 2, y: surface.height / 2};
+    paint();
+  });
+  surface.addEventListener('blur', () => {
+    cursor = undefined;
+    if (surface.getClientRects().length) redraw();
+  });
+  surface.addEventListener('keydown', event => {
+    if (!cursor) return;
+    const move = Object.hasOwn(moves, event.key) && moves[event.key];
+    if (!move && event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (move) {
+      const step = event.shiftKey ? 20 : 2;
+      cursor.x = Math.max(0, Math.min(surface.width - 1, cursor.x + step * move[0]));
+      cursor.y = Math.max(0, Math.min(surface.height - 1, cursor.y + step * move[1]));
+    } else {
+      const rect = surface.getBoundingClientRect();
+      surface.dispatchEvent(new MouseEvent('click', {
+        bubbles: true,
+        clientX: rect.left + cursor.x * rect.width / surface.width,
+        clientY: rect.top + cursor.y * rect.height / surface.height,
+      }));
+    }
+    paint();
+  });
+}
+
+addKeyboardMarker(photo, showPhoto);
+addKeyboardMarker(manualPhoto, updateManualCrop);
 
 // ─── Mensagens de status ──────────────────────────────────────────────────────
 function setStatus(text, type = 'info') {
@@ -876,27 +1067,41 @@ byId('extract').onclick = () => {
       return;
     }
 
-    activateGlyphs(extracted);
+    automaticSamples = new Map(extracted.map(([character, sample]) => [character, {...sample, suggested: true}]));
+    byId('manuscriptReview').hidden = false;
+    showSampleCards();
+    setStatus('Grade processada. Confira os caracteres antes de aplicar.');
+    calibrationEvent('review');
   });
 };
 
-function activateGlyphs(extracted, keep = byId('keepSamples').checked) {
+function updateAppendVariants() {
+  byId('appendVariantsOption').hidden = byId('keepSamplesOption').hidden || !byId('keepSamples').checked;
+}
+
+byId('keepSamples').addEventListener('change', updateAppendVariants);
+
+function activateGlyphs(extracted, keep = byId('keepSamples').checked, append = false) {
   if (!keep) glyphs.clear();
   extracted.forEach(([ch, glyph]) => {
-    if (!keep || !glyphs.has(ch)) glyphs.set(ch, glyph);
+    if (!glyphs.has(ch)) glyphs.set(ch, glyph);
+    else if (append) glyphs.set(ch, combineGlyphSamples(glyphs.get(ch), glyph));
   });
   byId('keepSamplesOption').hidden = false;
+  updateAppendVariants();
   byId('saveFontForm').hidden = false;
+  savedFont.onchange();
+  calibrationEvent('finish');
   byId('replacementPanel').hidden = false;
   document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
-  markStudioSection();
+
 
   byId('alignment').hidden = true;
-  const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
-  setStatus(`✅ ${count}! Sua letra está ativa.`, 'success');
+  updateActiveFontStatus();
   setStepDone('step1', 'badge1');
   showGlyphPreview();
   render();
+  document.dispatchEvent(new Event('traco:glyphs'));
 }
 
 const fontLibraryKey = 'traco.font-library.v1';
@@ -905,7 +1110,12 @@ const fontStatus = byId('fontStatus');
 const loadFont = byId('loadFont');
 
 function savedFonts() {
-  return JSON.parse(localStorage.getItem(fontLibraryKey) ?? '[]');
+  try {
+    const fonts = JSON.parse(localStorage.getItem(fontLibraryKey) ?? '[]');
+    return Array.isArray(fonts) ? fonts.filter(font => typeof font?.name === 'string') : [];
+  } catch {
+    return [];
+  }
 }
 
 function showSavedFonts(selected = savedFont.value) {
@@ -914,10 +1124,13 @@ function showSavedFonts(selected = savedFont.value) {
   for (const {name} of fonts) savedFont.add(new Option(name, name));
   if (fonts.some(font => font.name === selected)) savedFont.value = selected;
   savedFont.disabled = !fonts.length;
-  loadFont.disabled = !savedFont.value;
+  savedFont.onchange();
 }
 
-savedFont.onchange = () => { loadFont.disabled = !savedFont.value; };
+savedFont.onchange = () => {
+  for (const id of ['loadFont', 'renameFont', 'duplicateFont', 'deleteFont']) byId(id).disabled = !savedFont.value;
+  byId('updateSavedFont').disabled = !savedFont.value || !glyphs.size;
+};
 
 byId('saveFontForm').onsubmit = event => {
   event.preventDefault();
@@ -939,6 +1152,7 @@ byId('saveFontForm').onsubmit = event => {
     rememberFont(name);
     nameInput.value = '';
     fontStatus.textContent = `Fonte “${name}” salva neste navegador.`;
+    byId('calibrationSaveStatus').textContent = fontStatus.textContent;
   } catch {
     fontStatus.textContent = 'Não foi possível salvar. Verifique se o navegador permite armazenar dados e tem espaço disponível.';
   }
@@ -956,6 +1170,8 @@ loadFont.onclick = async () => {
     const samples = await restoreFont(font.samples);
     if (current !== request) return;
     clearManuscriptReview();
+    captureSource = undefined;
+    calibrationEvent('prepare');
     activateGlyphs(samples, false);
     rememberFont(name);
     setStatus(`Fonte “${name}” ativa. Você já pode escrever e exportar.`, 'success');
@@ -967,6 +1183,56 @@ loadFont.onclick = async () => {
   }
 };
 
+function changeSavedFont(action) {
+  const name = savedFont.value;
+  const fonts = savedFonts();
+  const font = fonts.find(item => item.name === name);
+  if (!font) return;
+  let nextName = '';
+  let nextFonts = fonts.filter(item => item !== font);
+  if (action === 'delete') {
+    if (!window.confirm(`Excluir a fonte “${name}” da biblioteca deste navegador?`)) return;
+  } else {
+    const answer = window.prompt(action === 'rename' ? 'Novo nome da fonte' : 'Nome da cópia', action === 'rename' ? name : `${name.slice(0, 52)} (cópia)`);
+    if (answer === null) return;
+    nextName = answer.trim().normalize('NFC');
+    if (!nextName || nextName.length > 60 || fonts.some(item => (action !== 'rename' || item !== font)
+      && item.name.toLocaleLowerCase('pt-BR') === nextName.toLocaleLowerCase('pt-BR'))) {
+      fontStatus.textContent = 'Digite um nome único de até 60 caracteres.';
+      return;
+    }
+    if (action === 'duplicate') nextFonts = fonts;
+    nextFonts = [...nextFonts, {...font, name: nextName}];
+  }
+  try {
+    localStorage.setItem(fontLibraryKey, JSON.stringify(nextFonts));
+    showSavedFonts(nextName);
+    if (nextName) rememberFont(nextName);
+    fontStatus.textContent = nextName ? `Fonte “${nextName}” guardada.` : `Fonte “${name}” excluída.`;
+  } catch {
+    fontStatus.textContent = 'Não foi possível atualizar a biblioteca.';
+  }
+}
+
+byId('renameFont').onclick = () => changeSavedFont('rename');
+byId('duplicateFont').onclick = () => changeSavedFont('duplicate');
+byId('deleteFont').onclick = () => changeSavedFont('delete');
+byId('updateSavedFont').onclick = () => {
+  const name = savedFont.value;
+  if (!name || !glyphs.size || !window.confirm(`Substituir as amostras da fonte “${name}” pelas amostras ativas?`)) return;
+  const fonts = savedFonts();
+  const index = fonts.findIndex(font => font.name === name);
+  if (index === -1) return;
+  try {
+    fonts[index] = {...fonts[index], samples: captureFont()};
+    localStorage.setItem(fontLibraryKey, JSON.stringify(fonts));
+    rememberFont(name);
+    fontStatus.textContent = `Amostras da fonte “${name}” atualizadas.`;
+  } catch {
+    fontStatus.textContent = 'Não foi possível atualizar as amostras.';
+  }
+};
+
 try {
   showSavedFonts();
 } catch {
@@ -974,21 +1240,65 @@ try {
 }
 
 // ─── Prévia dos glifos ────────────────────────────────────────────────────────
+function updateActiveFontStatus() {
+  const count = glyphs.size === 1 ? '1 caractere extraído' : `${glyphs.size} caracteres extraídos`;
+  const total = [...glyphs.values()].reduce((sum, glyph) => sum + glyphSamples(glyph).length, 0);
+  const detail = total > glyphs.size ? ` ${total} amostras ao todo.` : '';
+  setStatus(`✅ ${count}! Sua letra está ativa.${detail}`, 'success');
+}
+
+function updateGlyphVariants(character, samples, removedIndex) {
+  const {image, baseline} = samples[0];
+  glyphs.set(character, {image, baseline, variants: samples.slice(1)});
+  showGlyphPreview();
+  const group = [...byId('glyphGrid').children].find(cell => cell.dataset.character === character);
+  const controls = group.querySelectorAll('button');
+  const focus = controls[Math.min(removedIndex * 2, controls.length - 1)] ?? byId('glyphPreview').querySelector('summary');
+  focus.focus({preventScroll: true});
+  updateActiveFontStatus();
+  render();
+  document.dispatchEvent(new Event('traco:glyphs'));
+}
+
 function showGlyphPreview() {
   const grid = byId('glyphGrid');
   grid.replaceChildren();
-  glyphs.forEach((glyph, ch) => {
-    const wrap = document.createElement('div');
-    wrap.className = 'glyph-cell';
-    wrap.title = ch;
-    const img = document.createElement('img');
-    img.src = glyph.image.toDataURL();
-    img.alt = ch;
-    const lbl = document.createElement('span');
-    lbl.textContent = ch;
-    wrap.append(img, lbl);
-    grid.append(wrap);
-  });
+  for (const [character, glyph] of glyphs) {
+    const group = document.createElement('div');
+    group.className = 'glyph-cell';
+    group.dataset.character = character;
+    const label = document.createElement('strong');
+    label.textContent = character;
+    group.append(label);
+    const samples = glyphSamples(glyph);
+    for (const [index, sample] of samples.entries()) {
+      const card = document.createElement('div');
+      card.className = 'glyph-variant';
+      const image = document.createElement('img');
+      image.src = glyphPNG(sample.image);
+      image.alt = index === 0 ? `${character}, amostra principal` : `${character}, alternativa ${index}`;
+      card.append(image);
+      if (samples.length > 1) {
+        if (index > 0) {
+          const promote = document.createElement('button');
+          promote.type = 'button';
+          promote.textContent = 'Tornar principal';
+          promote.setAttribute('aria-label', `Tornar principal: ${character}, alternativa ${index}`);
+          promote.onclick = () => updateGlyphVariants(character,
+            [sample, ...samples.filter((_, i) => i !== index)], 0);
+          card.append(promote);
+        }
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.textContent = 'Remover';
+        remove.setAttribute('aria-label', `Remover amostra ${index + 1} de ${character}`);
+        remove.onclick = () => updateGlyphVariants(character, samples.filter((_, i) => i !== index), index);
+        card.append(remove);
+      }
+      group.append(card);
+    }
+    grid.append(group);
+  }
   byId('glyphPreview').hidden = false;
 }
 
@@ -1038,86 +1348,125 @@ function evenInk(source, ink) {
   return image;
 }
 
-function render() {
-  if (!glyphs.size) return;
-  const pages      = byId('pages');
+function render(demo) {
+  if (!demo && !glyphs.size) return;
+  const pages = demo?.target ?? byId('pages');
+  const samples = demo?.samples ?? glyphs;
   pages.replaceChildren();
 
-  const size       = Number(byId('size').value);
-  const paperStyle = byId('paper').value;
-  const model = pageModels[byId('pageModel').value] ?? pageModels.a4;
-  const {width, height} = model;
-  byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
+  const previewSettings = demo?.paperSettings;
+  const setting = (name, fallback) => previewSettings?.[name] ?? (demo ? fallback : byId(name).value);
+  const size = Number(setting('size', '25'));
+  const paperStyle = setting('paper', 'lined');
+  const model = demo && !previewSettings ? {width: 90, height: 62, margin: 7}
+    : pageModels[setting('pageModel', 'a4')] ?? pageModels.a4;
+  const landscape = setting('pageOrientation', 'portrait') === 'landscape';
+  const width = landscape ? model.height : model.width;
+  const height = landscape ? model.width : model.height;
+  if (!demo) byId('printPageFormat').textContent = `@page { size: ${width}mm ${height}mm; margin: 0; }`;
   pages.style.setProperty('--print-width', `${width}mm`);
   pages.style.setProperty('--print-height', `${height}mm`);
-  const inkKey     = byId('inkColor').value;
-  const paperKey   = byId('paperColor').value;
-
-  const bgColor    = paperColors[paperKey]  ?? '#fffefa';
-  const rulerColor = lineColors[paperKey]   ?? '#dee4ef';
-  const inkHex     = inkColors[inkKey]      ?? inkColors.navy;
-  const inkCSS     = `rgb(${inkHex.join(',')})`;
-
-  const line       = size * Number(byId('lineSpacing').value);
-  const letterGap  = size * Number(byId('letterSpacing').value);
+  const inkKey = setting('inkColor', 'navy');
+  const paperKey = setting('paperColor', 'cream');
+  const bgColor = paperColors[paperKey] ?? '#fffefa';
+  const rulingColors = {slate: '#9aa6b6', blue: '#8bb2df', rose: '#d09aaa', green: '#8ebca5'};
+  const rulerColor = rulingColors[setting('rulingColor', 'auto')] ?? lineColors[paperKey] ?? '#dee4ef';
+  const inkHex = inkColors[inkKey] ?? inkColors.navy;
+  const inkCSS = `rgb(${inkHex.join(',')})`;
+  const guideGap = Number(setting('rulingSpacing', 'auto')) * 96 / 25.4;
+  const line = (paperStyle === 'lined' && guideGap >= 18 && guideGap) || size * Number(setting('lineSpacing', '1.38'));
+  const letterGap = size * Number(setting('letterSpacing', '0'));
   const missing    = new Set();
-  const margin     = Math.round(model.margin * 96 / 25.4);
+  const marginSetting = setting('pageMargin', 'model');
+  const margin = Math.round((marginSetting === 'model' ? model.margin : Number(marginSetting)) * 96 / 25.4);
+  const wordSpacing = Number(setting('wordSpacing', '1'));
   const pageWidth  = Math.round(width * 96 / 25.4);
   const pageHeight = Math.round(height * 96 / 25.4);
   const limit      = pageWidth - margin;
   const sampleScale = size * .9 / (cellHeight - labelHeight - 8);
-  const ascents = [...glyphs]
+  const ascents = [...samples]
     .filter(([character, glyph]) => /^[aceimnorsuvwxz]$/u.test(character) && glyph.baseline > 0)
     .map(([, glyph]) => glyph.baseline * sampleScale)
     .sort((a, b) => a - b);
   const typicalAscent = ascents.length >= 3 ? ascents[Math.floor(ascents.length / 2)] : size * .38;
 
   let ctx, x, y;
+  const draft = (demo?.text ?? byId('draft').value).normalize('NFC').replaceAll('\t', '    ');
+  const explicitLines = draft.split(/[\n↡]/u).length;
+  const manyBreaks = (draft.match(/↡/gu)?.length ?? 0) >= 8;
+  const resolution = demo?.exportDpi ? demo.exportDpi / 96 : demo?.paperThumbnail ? .3
+    : previewSettings || explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
+  const skippedPageContext = demo?.pageNumbers && canvas(1, 1).getContext('2d');
+  let logicalPages = 0;
+  let drawPage = true;
+  let pageLimitReached = false;
 
   function newPage() {
-    const page     = canvas(pageWidth * 2, pageHeight * 2);
-    page.className = 'page';
-    page.setAttribute('aria-label', `Página ${pages.children.length + 1}`);
-    pages.append(page);
-    ctx = page.getContext('2d');
-    ctx.scale(2, 2);
+    if ((!demo || demo.maxPages !== undefined) && logicalPages >= (demo?.maxPages ?? 60)) {
+      pageLimitReached = true;
+      return;
+    }
+    logicalPages++;
+    drawPage = !skippedPageContext || demo.pageNumbers.has(logicalPages);
+    if (drawPage) {
+      const pixelsWide = demo?.exportDpi ? Math.round(width * demo.exportDpi / 25.4) : Math.round(pageWidth * resolution);
+      const pixelsHigh = demo?.exportDpi ? Math.round(height * demo.exportDpi / 25.4) : Math.round(pageHeight * resolution);
+      const page = canvas(pixelsWide, pixelsHigh);
+      page.className = 'page';
+      page.setAttribute('aria-label', `Página ${logicalPages}`);
+      page.dataset.pageNumber = logicalPages;
+      pages.append(page);
+      ctx = page.getContext('2d');
+      ctx.scale(demo?.exportDpi ? pixelsWide / pageWidth : resolution,
+        demo?.exportDpi ? pixelsHigh / pageHeight : resolution);
 
-    // Fundo
-    ctx.fillStyle = bgColor;
-    ctx.fillRect(0, 0, pageWidth, pageHeight);
+      // Fundo
+      if (!demo?.transparent) {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, pageWidth, pageHeight);
+      }
 
-    // Pauta
-    if (paperStyle === 'lined') {
-      ctx.strokeStyle = rulerColor;
-      ctx.lineWidth   = 0.8;
-      for (let bl = margin + size; bl <= pageHeight - margin; bl += line) {
-        ctx.beginPath(); ctx.moveTo(margin, bl + 5); ctx.lineTo(limit, bl + 5); ctx.stroke();
-      }
-    } else if (paperStyle === 'grid') {
-      ctx.strokeStyle = rulerColor;
-      ctx.lineWidth   = 0.6;
-      const step = size * 0.95;
-      for (let gx = margin; gx <= limit; gx += step) {
-        ctx.beginPath(); ctx.moveTo(gx, margin); ctx.lineTo(gx, pageHeight - margin); ctx.stroke();
-      }
-      for (let gy = margin; gy <= pageHeight - margin; gy += step) {
-        ctx.beginPath(); ctx.moveTo(margin, gy); ctx.lineTo(limit, gy); ctx.stroke();
-      }
-    } else if (paperStyle === 'dots') {
-      ctx.fillStyle = rulerColor;
-      for (let gy = margin; gy <= pageHeight - margin; gy += 19) {
-        for (let gx = margin; gx <= limit; gx += 19) {
-          ctx.fillRect(gx, gy, 1.5, 1.5);
+      // Pauta
+      if (paperStyle === 'lined') {
+        ctx.strokeStyle = rulerColor;
+        ctx.lineWidth   = 0.8;
+        for (let bl = margin + size; bl <= pageHeight - margin; bl += line) {
+          ctx.beginPath(); ctx.moveTo(margin, bl + 5); ctx.lineTo(limit, bl + 5); ctx.stroke();
+        }
+      } else if (paperStyle === 'grid') {
+        ctx.strokeStyle = rulerColor;
+        const step = guideGap || size * 0.95;
+        const millimeterGrid = setting('rulingSpacing', 'auto') === '1';
+        for (let column = 0; margin + column * step <= limit; column++) {
+          const xGrid = margin + column * step;
+          ctx.lineWidth = millimeterGrid && column % 10 !== 0 ? .32 : .6;
+          ctx.beginPath(); ctx.moveTo(xGrid, margin); ctx.lineTo(xGrid, pageHeight - margin); ctx.stroke();
+        }
+        for (let row = 0; margin + row * step <= pageHeight - margin; row++) {
+          const yGrid = margin + row * step;
+          ctx.lineWidth = millimeterGrid && row % 10 !== 0 ? .32 : .6;
+          ctx.beginPath(); ctx.moveTo(margin, yGrid); ctx.lineTo(limit, yGrid); ctx.stroke();
+        }
+      } else if (paperStyle === 'dots') {
+        ctx.fillStyle = rulerColor;
+        const step = guideGap || 19;
+        for (let gy = margin; gy <= pageHeight - margin; gy += step) {
+          for (let gx = margin; gx <= limit; gx += step) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
         }
       }
-    }
 
-    if (model.margin >= 16 && model.ruling === 'lined' && paperStyle === 'lined') {
-      ctx.strokeStyle = '#ce9b9b';
-      ctx.beginPath();
-      ctx.moveTo(margin - 9, margin);
-      ctx.lineTo(margin - 9, pageHeight - margin);
-      ctx.stroke();
+      if (model.margin >= 16 && model.ruling === 'lined' && paperStyle === 'lined') {
+        ctx.strokeStyle = '#ce9b9b';
+        ctx.beginPath();
+        ctx.moveTo(margin - 9, margin);
+        ctx.lineTo(margin - 9, pageHeight - margin);
+        ctx.stroke();
+      }
+
+    } else {
+      ctx = skippedPageContext;
     }
 
     ctx.font = `italic ${size}px Georgia, serif`;
@@ -1135,21 +1484,162 @@ function render() {
     if (y > pageHeight - margin) newPage();
   }
 
+  const mode = demo?.demoVariation ?? setting('variationMode', 'uniform');
+  const variable = mode === 'natural' || mode === 'custom';
+  const alternateSamples = variable && (mode === 'natural' || setting('variationSamples', 'on') === 'on');
+  const strength = id => variable ? mode === 'natural' ? 1 : Number(setting(id, '1')) : 0;
+  const tilt = strength('variationTilt') * .035;
+  const baselineShift = strength('variationBaseline') * size * .055;
+  const sizeShift = strength('variationSize') * .045;
+  const spacingShift = strength('variationSpacing') * size * .025;
+  const inkShift = strength('variationInk') * .065;
+  const occurrences = new Map();
+  const fallbackWidths = new Map();
+  let position = 0;
+
   function metrics(character) {
-    const glyph = glyphs.get(character);
-    if (!glyph) {
-      return { width: Math.max(size * .25, ctx.measureText(character).width) + size * .045 };
+    const place = position++;
+    const primary = samples.get(character);
+    if (!primary) {
+      let width = fallbackWidths.get(character);
+      if (width === undefined) {
+        width = Math.max(size * .25, ctx.measureText(character).width) + size * .045;
+        fallbackWidths.set(character, width);
+      }
+      return {width: character.trim() ? width : width * wordSpacing + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)};
     }
-    const height = glyph.image.height * sampleScale;
-    const width = glyph.image.width * sampleScale;
-    return {glyph: evenInk(glyph.image, inkHex), baseline: glyph.baseline * sampleScale, height, drawWidth: width, width: width + size * .07};
+    let glyph = primary;
+    if (alternateSamples && primary.variants?.length) {
+      const count = occurrences.get(character) ?? 0;
+      const match = count % (primary.variants.length + 1);
+      glyph = match ? primary.variants[match - 1] : primary;
+      occurrences.set(character, count + 1);
+    }
+    const scale = sampleScale * (1 + (sizeShift ? sizeShift * variationValue(place, character, 13) : 0));
+    const drawWidth = glyph.image.width * scale;
+    return {
+      glyph: evenInk(glyph.image, inkHex),
+      baseline: glyph.baseline * scale + (baselineShift ? baselineShift * variationValue(place, character, 29) : 0),
+      height: glyph.image.height * scale,
+      drawWidth,
+      width: Math.max(1, drawWidth + size * .07 + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)),
+      angle: tilt ? tilt * variationValue(place, character, 37) : 0,
+      opacity: inkShift ? 1 - inkShift * (variationValue(place, character, 53) + 1) / 2 : 1,
+    };
+  }
+
+  function paintGlyph(letter) {
+    if (!drawPage) return;
+    if (!letter.angle && letter.opacity === 1) {
+      ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
+      return;
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(letter.angle);
+    ctx.globalAlpha = letter.opacity;
+    ctx.drawImage(letter.glyph, 0, -letter.baseline, letter.drawWidth, letter.height);
+    ctx.restore();
+  }
+
+  const mathEnabled = setting('mathMode', 'off') === 'on';
+  let invalidFormulas = 0;
+  let reducedFormulas = 0;
+
+  function* layoutTokens() {
+    const splitText = /↡|\n|[^\S\n]+|[^\s↡]+/gu;
+    if (!mathEnabled || (!draft.includes('\\[') && !draft.includes('\\('))) {
+      yield* draft.match(splitText) ?? [];
+      return;
+    }
+    const lines = draft.split('\n');
+    for (const [index, row] of lines.entries()) {
+      const wrapped = row.trim().match(/^\\\[(.+?)\\\]$/u);
+      if (wrapped && !row.includes('↡')) {
+        try {
+          yield {formula: mathLayout.parse(wrapped[1])};
+          continue;
+        } catch {
+          invalidFormulas++;
+        }
+      } else if (row.trim().startsWith('\\[')) {
+        invalidFormulas++;
+      }
+      let end = 0;
+      for (const inline of row.matchAll(/\\\((.+?)\\\)/gu)) {
+        yield* row.slice(end, inline.index).match(splitText) ?? [];
+        try {
+          yield {formula: mathLayout.parse(inline[1]), inline: true};
+        } catch {
+          invalidFormulas++;
+          yield* inline[0].match(splitText) ?? [];
+        }
+        end = inline.index + inline[0].length;
+      }
+      yield* row.slice(end).match(splitText) ?? [];
+      if (index < lines.length - 1) yield '\n';
+    }
+  }
+
+  function paintFormula(tree) {
+    const block = mathLayout.measure(ctx, tree, size);
+    const height = block.ascent + block.descent;
+    const padding = size * .18;
+    const availableWidth = limit - margin;
+    const availableHeight = pageHeight - 2 * margin - 2 * padding;
+    const fit = Math.min(1, availableWidth / block.width, availableHeight / height);
+    if (fit < .8) reducedFormulas++;
+    if (y - size + 2 * padding + height * fit > pageHeight - margin) newPage();
+    if (pageLimitReached) return;
+    const top = y - size;
+    if (drawPage) {
+      ctx.save();
+      ctx.translate(margin, top + padding);
+      ctx.scale(fit, fit);
+      ctx.fillStyle = inkCSS;
+      ctx.strokeStyle = inkCSS;
+      block.draw(ctx, 0, block.ascent);
+      ctx.restore();
+    }
+    x = margin;
+    const rows = Math.max(1, Math.ceil((height * fit + 2 * padding) / line));
+    y += rows * line;
+  }
+
+  function paintInlineFormula(tree) {
+    const block = mathLayout.measure(ctx, tree, size * .86);
+    const fit = Math.min(1, (limit - margin) / block.width,
+      size * .83 / block.ascent, Math.max(size * .22, line - size) / block.descent);
+    if (fit < .8) reducedFormulas++;
+    const width = block.width * fit;
+    if (x + width > limit && x > margin) nextLine();
+    if (y > pageHeight - margin) newPage();
+    if (pageLimitReached) return;
+    if (drawPage) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(fit, fit);
+      ctx.fillStyle = inkCSS;
+      ctx.strokeStyle = inkCSS;
+      block.draw(ctx, 0, 0);
+      ctx.restore();
+    }
+    x += width;
   }
 
   newPage();
 
-  const draft = byId('draft').value.normalize('NFC').replaceAll('\t', '    ');
-  for (const token of draft.match(/\n|[^\S\n]+|\S+/gu) ?? []) {
+  renderText: for (const token of layoutTokens()) {
+    if (pageLimitReached) break;
+    if (token === '↡') { newPage(); continue; }
     if (token === '\n') { nextLine(); continue; }
+    if (typeof token === 'object') {
+      if (token.inline) paintInlineFormula(token.formula);
+      else paintFormula(token.formula);
+      continue;
+    }
+    if (y > pageHeight - margin) newPage();
+    if (pageLimitReached) break;
     const letters = Array.from(token, ch => ({character: ch, ...metrics(ch)}));
     if (token.trim() && letterGap) {
       for (let i = 0; i < letters.length - 1; i++) letters[i].width += letterGap;
@@ -1158,29 +1648,70 @@ function render() {
     if (token.trim() && x > margin && x + tokenWidth > limit && tokenWidth <= limit - margin) nextLine();
     for (const letter of letters) {
       if (x + letter.width > limit) nextLine();
+      if (pageLimitReached) break renderText;
       if (letter.glyph) {
-        ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
+        paintGlyph(letter);
       } else if (letter.character.trim()) {
         missing.add(letter.character);
-        ctx.fillText(letter.character, x, y);
+        if (drawPage) ctx.fillText(letter.character, x, y);
       }
       x += letter.width;
     }
   }
 
+  if (demo) {
+    if (skippedPageContext) pages.dataset.logicalPages = logicalPages;
+    return !pageLimitReached;
+  }
+  byId('mathRenderStatus').textContent = [
+    invalidFormulas ? `${invalidFormulas} bloco(s) matemático(s) com sintaxe inválida aparecem como texto.` : '',
+    reducedFormulas ? 'Algumas expressões foram reduzidas para caber na folha.' : '',
+  ].filter(Boolean).join(' ');
   const count = pages.children.length;
   byId('pageCount').textContent = `${count} ${count === 1 ? 'página' : 'páginas'} · ${model.label}`;
-  byId('png').textContent = count === 1 ? 'Baixar PNG' : 'PNG da 1ª página';
+  byId('pageRenderStatus').textContent = pageLimitReached
+    ? 'O documento passa de 60 páginas. Reduza o texto ou divida o projeto antes de exportar.' : '';
+  byId('png').disabled = pageLimitReached;
+  byId('print').disabled = pageLimitReached;
+  const selector = byId('activePage');
+  const selectedPage = Math.min(Number(selector.value) || 1, count);
+  if (selector.options.length !== count) {
+    selector.replaceChildren(...Array.from({length: count}, (_, index) => new Option(String(index + 1), index + 1)));
+  }
+  selector.value = String(selectedPage);
+  byId('pageNavigation').hidden = count < 2;
+  showDocumentPage();
   byId('missing').textContent = missing.size
     ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
     : '';
+}
+
+function showDocumentPage() {
+  const selector = byId('activePage');
+  const current = Number(selector.value);
+  const pages = byId('pages');
+  for (const [index, page] of [...pages.children].entries()) {
+    page.classList.toggle('inactive-page', index + 1 !== current);
+  }
+  byId('previousPage').disabled = current <= 1;
+  byId('nextPage').disabled = current >= pages.children.length;
+  byId('png').textContent = pages.children.length === 1 ? 'Baixar PNG' : `PNG da página ${current}`;
+}
+
+byId('activePage').onchange = showDocumentPage;
+for (const [id, step] of [['previousPage', -1], ['nextPage', 1]]) {
+  byId(id).onclick = () => {
+    const selector = byId('activePage');
+    selector.value = String(Number(selector.value) + step);
+    showDocumentPage();
+  };
 }
 
 // ─── Agenda render ────────────────────────────────────────────────────────────
 let renderFrame;
 function scheduleRender() {
   cancelAnimationFrame(renderFrame);
-  renderFrame = requestAnimationFrame(render);
+  renderFrame = requestAnimationFrame(() => render());
 }
 byId('draft').oninput      = scheduleRender;
 byId('size').onchange      = scheduleRender;
@@ -1193,6 +1724,7 @@ byId('inkColor').onchange  = scheduleRender;
 byId('paperColor').onchange = scheduleRender;
 byId('lineSpacing').onchange = scheduleRender;
 byId('letterSpacing').onchange = scheduleRender;
+for (const id of ['pageMargin', 'pageOrientation', 'wordSpacing', 'rulingColor', 'rulingSpacing']) byId(id).onchange = scheduleRender;
 
 let replacementRequest = 0;
 let replacementReader;
@@ -1208,6 +1740,15 @@ byId('replacementFile').onchange = async event => {
   replacementReader = undefined;
   byId('replacementReview').hidden = true;
   replacementText.value = '';
+  if (!navigator.onLine) {
+    replacementStatus.textContent = 'Conecte-se à internet para ler o texto da foto.';
+    return;
+  }
+  const fileError = photoFileError(file);
+  if (fileError) {
+    replacementStatus.textContent = fileError;
+    return;
+  }
   replacementStatus.textContent = 'Lendo a folha no seu aparelho…';
 
   const url = URL.createObjectURL(file);
@@ -1216,6 +1757,11 @@ byId('replacementFile').onchange = async event => {
     image.src = url;
     await image.decode();
     if (current !== replacementRequest) return;
+    const dimensionsError = photoDimensionsError(image);
+    if (dimensionsError) {
+      replacementStatus.textContent = dimensionsError;
+      return;
+    }
     const source = photoCanvas(image);
     const photo = source.getContext('2d').getImageData(0, 0, source.width, source.height);
     const worker = handwritingReader();
@@ -1262,7 +1808,9 @@ byId('useReplacementText').onclick = () => {
   draft.value = replacementText.value.slice(0, draft.maxLength);
   updateCharCount();
   render();
-  draft.focus();
+  document.dispatchEvent(new Event('traco:draft'));
+  location.hash = glyphs.size ? '#step2' : '#step1';
+  if (glyphs.size && !draft.closest('[hidden]')) draft.focus();
 };
 
 const settingsKey = 'traco.defaults.v1';
@@ -1273,33 +1821,71 @@ const defaultFields = [
   ['lineSpacing', 'Entre linhas'],
   ['letterSpacing', 'Entre letras'],
 ];
-const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing'];
-const historyStatus = byId('historyStatus');
+const newSheetDefaults = {
+  pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto',
+  mathMode:'off', variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
+  variationSize:'1', variationSpacing:'1', variationInk:'1',
+};
+const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', ...Object.keys(newSheetDefaults)];
+const variationDetails = {
+  uniform: 'Usa a amostra principal de cada caractere, com tamanho e tinta constantes.',
+  natural: 'Alterna os recortes e aplica variações sutis de traço e espaçamento.',
+  custom: 'Escolha quais variações aparecem no documento.',
+};
 
-function captureFont() {
-  return [...glyphs].map(([character, {image, baseline}]) =>
-    ({character, baseline, png: image.toDataURL()}));
+function updateVariationControls() {
+  const mode = byId('variationMode').value;
+  byId('customVariations').hidden = mode !== 'custom';
+  byId('variationHint').textContent = variationDetails[mode];
 }
 
-function restoreFont(samples) {
-  return Promise.all(samples.map(async ({character, baseline, png}) => {
-    const source = new Image();
-    source.src = png;
-    await source.decode();
-    const image = canvas(source.naturalWidth, source.naturalHeight);
-    image.getContext('2d').drawImage(source, 0, 0);
-    return [character, {image, baseline}];
+for (const id of Object.keys(newSheetDefaults).filter(key => key.startsWith('variation'))) {
+  byId(id).addEventListener('change', () => {
+    updateVariationControls();
+    scheduleRender();
+  });
+}
+updateVariationControls();
+byId('mathMode').addEventListener('change', scheduleRender);
+const historyStatus = byId('historyStatus');
+
+function saveGlyph({image, baseline}) {
+  return {baseline, png: glyphPNG(image)};
+}
+
+function captureFont(source = glyphs) {
+  return [...source].map(([character, glyph]) => ({
+    character, ...saveGlyph(glyph),
+    ...(glyph.variants?.length ? {variants: glyph.variants.map(saveGlyph)} : {}),
   }));
 }
 
-function applySettings(settings) {
+async function decodeGlyph({baseline, png}) {
+  const source = new Image();
+  source.src = png;
+  await source.decode();
+  const image = canvas(source.naturalWidth, source.naturalHeight);
+  image.getContext('2d').drawImage(source, 0, 0);
+  return {image, baseline};
+}
+
+function restoreFont(samples) {
+  return Promise.all(samples.map(async sample => {
+    const [primary, ...variants] = await Promise.all([sample, ...(sample.variants ?? []).slice(0, glyphSampleLimit - 1)].map(decodeGlyph));
+    return [sample.character, {...primary, variants}];
+  }));
+}
+
+function applySettings(settings, restoreLegacyPageSettings = false) {
   for (const id of sheetFields) {
     const select = byId(id);
     if ([...select.options].some(option => option.value === settings[id])) select.value = settings[id];
+    else if (restoreLegacyPageSettings && Object.hasOwn(newSheetDefaults, id)) select.value = newSheetDefaults[id];
   }
   if (!settings.paper && settings.pageModel && pageModels[settings.pageModel]) {
     byId('paper').value = pageModels[settings.pageModel].ruling;
   }
+  updateVariationControls();
 }
 
 try {
@@ -1366,12 +1952,13 @@ async function sheetHistory(mode, operation) {
   }
 }
 
-async function rememberSheet(format) {
-  const text = byId('draft').value;
-  if (!text.trim() || !glyphs.size) return;
+async function rememberSheet(format, exported) {
+  const text = exported?.text ?? byId('draft').value;
+  const glyphSource = exported?.samples ?? glyphs;
+  if (!text.trim() || !glyphSource.size) return;
   try {
-    const settings = Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
-    const sheet = {text, settings, samples: captureFont(), format, created: Date.now()};
+    const settings = exported?.paperSettings ?? Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
+    const sheet = {text, settings, samples: captureFont(glyphSource), format, created: Date.now()};
     await sheetHistory('readwrite', store => {
       const add = store.add(sheet);
       const keys = store.getAllKeys();
@@ -1402,8 +1989,14 @@ async function reopenSheet(sheet) {
   try {
     const samples = await restoreFont(sheet.samples);
     if (current !== request) return;
+    if (!await studioProjects.flushProject()) {
+      historyStatus.textContent = 'O projeto atual não pôde ser salvo. Tente novamente antes de abrir esta folha.';
+      return;
+    }
+    if (current !== request) return;
+    document.dispatchEvent(new Event('traco:history-open'));
     clearManuscriptReview();
-    applySettings(sheet.settings);
+    applySettings(sheet.settings, true);
     draft.value = sheet.text;
     updateCharCount();
     activateGlyphs(samples, false);
@@ -1414,7 +2007,7 @@ async function reopenSheet(sheet) {
 }
 
 async function showHistory() {
-  if (!byId('historyPanel').open || byId('inicio').hidden) return;
+  if (!byId('historyPanel').open || byId('studioGallery').hidden) return;
   const fonts = byId('recentFonts');
   const sheets = byId('recentSheets');
   try {
@@ -1455,11 +2048,14 @@ window.addEventListener('hashchange', showHistory);
 // ─── Exportar ─────────────────────────────────────────────────────────────────
 byId('png').onclick = () => {
   render();
-  download(byId('pages').firstElementChild, 'Traco-Pagina-1.png');
+  if (byId('png').disabled) return;
+  const page = Number(byId('activePage').value);
+  download(byId('pages').children[page - 1], `Traco-Pagina-${page}.png`);
   rememberSheet('PNG');
 };
 byId('print').onclick = () => {
   render();
+  if (byId('print').disabled) return;
   rememberSheet('Impressão');
   window.print();
 };

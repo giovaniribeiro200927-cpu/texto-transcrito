@@ -2,39 +2,191 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Traço — Estúdio de escrita</title>
-  <meta name="description" content="Transforme seu alfabeto manuscrito em texto personalizado para imprimir.">
+  <title>Traço Studio — Estúdio inteligente de escrita digital</title>
+  <meta name="description" content="Digitalize sua caligrafia e crie documentos manuscritos personalizados no Traço Studio.">
+  <link rel="canonical" href="https://trancrtext.healthlife.app.br/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Traço Studio">
+  <meta property="og:title" content="Traço Studio — Estúdio inteligente de escrita digital">
+  <meta property="og:description" content="Digitalize sua caligrafia e crie documentos manuscritos personalizados.">
+  <meta property="og:url" content="https://trancrtext.healthlife.app.br/">
+  <meta property="og:image" content="https://trancrtext.healthlife.app.br/compartilhar.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Traço Studio, com uma demonstração de escrita em papel pautado.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"Traço Studio","url":"https://trancrtext.healthlife.app.br/","applicationCategory":"ProductivityApplication","operatingSystem":"Navegador web","inLanguage":"pt-BR","description":"Digitalize sua caligrafia e crie documentos manuscritos personalizados.","image":"https://trancrtext.healthlife.app.br/compartilhar.jpg"}
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="studio.css?v=13">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#4f46c9">
+  <link rel="apple-touch-icon" href="traco-192.png">
+  <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
-  <script src="handwriting.js?v=4" defer></script>
-  <script src="app.js?v=17" defer></script>
+  <script src="handwriting.js?v=5" defer></script>
+  <script src="grid-detection.js?v=1" defer></script>
+  <script src="letter-variation.js?v=1" defer></script>
+  <script src="math-layout.js?v=2" defer></script>
+  <script src="app.js?v=30" defer></script>
+  <script src="calibration.js?v=2" defer></script>
+  <script src="paper-library.js?v=1" defer></script>
+  <script src="project-storage.js?v=1" defer></script>
+  <script src="studio.js?v=10" defer></script>
+  <script src="math-editor.js?v=2" defer></script>
+  <script src="notebooks.js?v=1" defer></script>
+  <script src="document-export.js?v=1" defer></script>
+  <script src="studio-backup.js?v=1" defer></script>
+  <script src="studio-install.js?v=1" defer></script>
 </head>
 <body>
 
-<a class="skip-link" href="#estudio">Pular para o estúdio</a>
-<header class="site-header">
-  <div class="shell masthead">
-    <a class="brand" href="#inicio" aria-label="Traço, início">
-      <strong>Traço<span>.</span></strong>
-      <span class="brand-description">Estúdio de escrita</span>
-    </a>
-    <nav aria-label="Navegação do estúdio">
-      <a href="#inicio" aria-current="location">Início</a>
-      <a href="#step1">Caligrafia</a>
-      <a href="#step2" data-requires-handwriting hidden>Escrever</a>
-      <a href="#documento" data-requires-handwriting hidden>Prévia</a>
-    </nav>
-  </div>
-</header>
-
-<main class="shell" id="estudio">
-  <section id="inicio" class="lobby" aria-labelledby="intro-title">
+<a class="skip-link" id="skipContent" href="#landingMain">Pular para o conteúdo</a>
+<div id="landing">
+  <header class="site-header marketing-header">
+    <div class="shell masthead">
+      <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
+      <button type="button" class="menu-toggle" data-menu="marketingNav" aria-controls="marketingNav" aria-expanded="false">Menu</button>
+      <nav id="marketingNav" aria-label="Navegação principal">
+        <a href="#inicio">Início</a><a href="#funcionalidades">Funcionalidades</a>
+        <a href="#como-funciona">Como funciona</a><a href="#modelos">Modelos</a><a href="#sobre">Sobre</a>
+      </nav>
+      <button type="button" class="theme-toggle" aria-pressed="false">Tema escuro</button>
+      <a class="button primary start" href="#studio">Começar gratuitamente</a>
+    </div>
+  </header>
+  <main class="shell marketing" id="landingMain" tabindex="-1">
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="product-line">Estúdio inteligente de escrita digital</p>
+        <h1 id="heroTitle">Sua letra. Suas ideias. <em>Infinitas possibilidades.</em></h1>
+        <p>Transforme sua caligrafia em uma experiência digital personalizada. Crie documentos, anotações e textos com sua própria identidade.</p>
+        <div class="actions">
+          <a class="button primary" href="#step1">Criar minha caligrafia</a>
+          <a class="button" href="#demonstracao">Experimentar agora</a>
+        </div>
+      </div>
+      <div class="studio-demo" id="demonstracao">
+        <div class="demo-top"><h2>Do digital ao manuscrito</h2><span>Fonte de exemplo</span></div>
+        <div class="demo-grid">
+          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="6">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
+          <div><p>Prévia manuscrita</p><div id="demoPaper" aria-hidden="true"></div></div>
+        </div>
+        <p class="note">Edite o texto para testar a prévia. Suas fotos são processadas no aparelho.</p>
+      </div>
+    </section>
+    <section class="marketing-section" id="funcionalidades"><h2>Ferramentas para escrever do seu jeito</h2>
+      <div class="feature-grid">
+        <article><h3>Digitalize sua letra</h3><p>Envie uma foto, revise os recortes e salve sua caligrafia para reutilizar.</p><a href="#step1">Criar caligrafia →</a></article>
+        <article><h3>Escreva e personalize</h3><p>Ajuste tinta, espaçamento e papel com a prévia aberta. Exporte em PNG ou imprima em PDF.</p><a href="#step2">Abrir editor →</a></article>
+        <article><h3>Reescreva uma folha</h3><p>Extraia o texto de outra foto, confira a leitura e aplique a sua letra.</p><a href="#digitalizar">Digitalizar texto →</a></article>
+      </div>
+    </section>
+    <section class="marketing-section" id="como-funciona"><h2>Da foto ao documento</h2>
+      <ol class="feature-grid steps"><li><h3>Envie a foto</h3><p>Use um manuscrito legível ou preencha a folha modelo.</p></li>
+      <li><h3>Revise as amostras</h3><p>Confira quais caracteres foram reconhecidos antes de aplicar a letra.</p></li>
+      <li><h3>Escreva e exporte</h3><p>Digite, escolha o papel e salve sua folha.</p></li></ol>
+    </section>
+    <section class="marketing-section" id="modelos"><h2>Escolha seu papel</h2>
+      <div class="feature-grid paper-links">
+        <a class="lobby-option" data-pattern="plain" data-lobby-model="a4" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>A4 lisa</strong></a>
+        <a class="lobby-option" data-pattern="lined" data-lobby-model="college" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Caderno universitário</strong></a>
+        <a class="lobby-option" data-pattern="grid" data-lobby-model="grid" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Papel quadriculado</strong></a>
+      </div><a class="button" href="#biblioteca">Ver biblioteca de modelos</a>
+    </section>
+    <section class="marketing-section about" id="sobre"><h2>Sobre o Traço Studio</h2><p>O Traço reúne digitalização de caligrafia, edição de texto e modelos de papel em um estúdio que você pode usar sem criar uma conta.</p>
+      <h3>Privacidade</h3><p>Fotos, fontes e documentos são tratados no navegador. A primeira leitura de um manuscrito pode baixar modelos de reconhecimento pela internet. As fontes e o histórico ficam no navegador em que foram salvos.</p>
+      <a href="privacidade.html">Ler a política de privacidade</a>
+    </section>
+    <section class="marketing-section faq" id="perguntas"><h2>Perguntas frequentes</h2>
+      <details><summary>Posso testar sem enviar uma foto?</summary><p>Sim. A demonstração aceita seu texto e usa uma fonte de exemplo.</p></details>
+      <details><summary>E se uma letra não for reconhecida?</summary><p>Você pode recortar a letra na foto. A prévia usa uma fonte de apoio para caracteres que ainda não têm amostra.</p></details>
+      <details><summary>Minhas fontes ficam disponíveis em outro dispositivo?</summary><p>As fontes salvas ficam no navegador atual. Limpar os dados do site pode apagar a biblioteca e o histórico.</p></details>
+    </section>
+  </main>
+  <footer class="site-footer"><div class="shell footer-inner"><a class="wordmark" href="#inicio">traço<span>.</span> Studio</a><a href="privacidade.html">Privacidade</a><a href="#ajuda">Ajuda</a></div></footer>
+</div>
+<div id="studioLayout" hidden>
+  <header class="studio-bar">
+    <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
+    <button type="button" class="menu-toggle" data-menu="studioNav" aria-controls="studioNav" aria-expanded="false">Menu do Studio</button>
+    <button type="button" class="theme-toggle" aria-pressed="false">Tema escuro</button>
+  </header>
+  <nav id="studioNav" aria-label="Navegação do Studio">
+    <a class="button primary" href="#novo">Novo projeto</a>
+    <a href="#studio">Visão geral</a><a href="#projetos">Meus projetos</a><a href="#fontes">Minhas caligrafias</a>
+    <a href="#digitalizar">Digitalizar</a><a href="#biblioteca">Biblioteca de modelos</a><a href="#cadernos">Cadernos digitais</a>
+    <a href="#historico">Histórico</a><a href="#configuracoes">Configurações</a><a href="#ajuda">Ajuda</a>
+  </nav>
+  <main class="shell" id="estudio" tabindex="-1">
+    <h1 id="studioRouteTitle" class="visually-hidden" hidden></h1>
+    <section id="dashboard" aria-labelledby="dashboardTitle">
+      <div class="dashboard-intro">
+        <p class="product-line">Visão geral</p>
+        <h1 id="dashboardTitle">Seu espaço de escrita</h1>
+        <p>Crie um documento, digitalize sua letra ou comece com um modelo.</p>
+        <a class="button primary" href="#novo">Criar documento</a>
+      </div>
+      <div class="feature-grid quick-actions">
+        <a href="#step1"><strong>Criar caligrafia</strong><span>Digitalize e revise as letras de uma foto</span></a>
+        <a href="#digitalizar"><strong>Importar uma imagem</strong><span>Reconheça o texto de uma folha</span></a>
+        <a href="#biblioteca"><strong>Explorar modelos</strong><span>Escolha o papel do próximo documento</span></a>
+      </div>
+    </section>
+    <section id="projectPanel" class="studio-panel" aria-labelledby="projectTitle" hidden>
+      <h2 id="projectTitle">Meus projetos</h2>
+      <div id="projectList"></div>
+      <p class="note">Os projetos são armazenados neste navegador. O histórico de exportações fica em Histórico.</p>
+    </section>
+    <section id="fontOverview" class="studio-panel" aria-labelledby="fontTitle" hidden>
+      <h2 id="fontTitle">Minhas caligrafias</h2>
+      <div id="dashboardFonts"></div>
+      <a class="button" href="#step1">Gerenciar caligrafias</a>
+    </section>
+    <section id="studioHelp" class="studio-panel" aria-labelledby="helpTitle" hidden>
+      <h2 id="helpTitle">Ajuda</h2><p>Crie uma caligrafia a partir de uma foto ou carregue uma fonte salva. Depois, escreva e confira o resultado na prévia.</p><a href="#perguntas">Perguntas frequentes</a>
+    </section>
+  <section id="notebookPanel" class="studio-panel" aria-labelledby="notebookTitle" hidden>
+    <div class="notebook-heading">
+      <div><h1 id="notebookTitle">Cadernos digitais</h1><p class="note">Organize seus documentos em capas, divisórias e páginas.</p></div>
+      <button type="button" class="primary" id="newNotebook">Criar caderno</button>
+    </div>
+    <div class="notebook-filters">
+      <label for="notebookSearch">Buscar títulos ou conteúdo<input type="search" id="notebookSearch" placeholder="Ex.: matemática"></label>
+      <label for="notebookCategoryFilter">Categoria<select id="notebookCategoryFilter"><option value="">Todas</option></select></label>
+    </div>
+    <p class="note" id="notebookStatus" role="status"></p>
+    <div id="notebookList"></div>
+    <section id="openNotebook" aria-labelledby="openNotebookTitle" hidden>
+      <div class="notebook-heading">
+        <div><h2 id="openNotebookTitle"></h2><p class="note" id="openNotebookCategory"></p></div>
+        <button type="button" id="closeNotebook">Voltar aos cadernos</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="editNotebook">Editar capa e categoria</button>
+        <button type="button" id="duplicateNotebook">Duplicar caderno</button>
+        <button type="button" id="printNotebook">Salvar caderno em PDF</button>
+        <button type="button" id="deleteNotebook">Excluir caderno</button>
+      </div>
+      <form id="addDivision" class="actions">
+        <label for="divisionName">Nova divisória<input type="text" id="divisionName" maxlength="50" required></label>
+        <button type="submit">Adicionar divisória</button>
+      </form>
+      <label class="check-option"><input type="checkbox" id="notebookFavorites"> Mostrar páginas favoritas</label>
+      <div id="notebookDivisions"></div>
+    </section>
+  </section>
+  <section id="studioGallery" class="lobby" aria-labelledby="intro-title">
     <div class="lobby-heading">
-      <h1 id="intro-title">Explore os modelos</h1>
+      <h2 id="intro-title">Biblioteca de modelos</h2>
       <label class="model-search">
         <span>Buscar modelos</span>
         <input id="lobbySearch" type="search" placeholder="Ex.: caderno pautado">
@@ -42,10 +194,18 @@
       <div class="lobby-filters" role="group" aria-label="Categorias">
         <button type="button" data-category="all" aria-pressed="true">Tudo</button>
         <button type="button" data-category="paper" aria-pressed="false">Papel e caderno</button>
+        <button type="button" data-category="favorites" aria-pressed="false">Favoritos</button>
+        <button type="button" data-category="custom" aria-pressed="false">Personalizados</button>
         <button type="button" data-category="tools" aria-pressed="false">Ferramentas</button>
       </div>
     </div>
     <div class="lobby-gallery">
+      <div class="actions" id="paperLibraryActions">
+        <button type="button" id="newPaperModel" class="primary">Criar modelo de papel</button>
+        <button type="button" id="importPaperModel">Importar modelo JSON</button>
+        <input type="file" id="paperModelFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="note" id="paperLibraryStatus" role="status"></p>
       <h2>Modelos e atalhos</h2>
       <div class="lobby-options" id="lobbyOptions">
         <a class="lobby-option" href="#step1" data-kind="tools" data-pattern="ink" data-lobby-source="manuscript">
@@ -90,7 +250,7 @@
         </a>
       </div>
       <p id="lobbyEmpty" role="status" hidden>Nenhum modelo encontrado.</p>
-      <details class="lobby-panel">
+      <details class="lobby-panel" id="settingsPanel">
         <summary>Configurações</summary>
         <form id="defaultSettings">
           <p>Escolha os ajustes iniciais do editor neste navegador.</p>
@@ -98,12 +258,35 @@
           <button type="submit">Salvar como padrão</button>
           <p id="settingsStatus" role="status"></p>
         </form>
+        <section aria-labelledby="installTitle">
+          <h2 id="installTitle">Instalação e modo offline</h2>
+          <p id="offlineStatus" role="status">Verificando a disponibilidade offline…</p>
+          <p>Depois da primeira visita com conexão, use projetos, modelos, cadernos e exportações sem internet. Para ler texto automaticamente de fotos, conecte-se à internet. A folha modelo e os recortes manuais funcionam offline.</p>
+          <p id="installHint">Quando disponível, use Instalar aplicativo ou Adicionar à Tela de Início no menu do navegador.</p>
+          <button type="button" id="installStudio" class="primary" hidden>Instalar Traço Studio</button>
+        </section>
+        <section aria-labelledby="backupTitle">
+          <h2 id="backupTitle">Backup e recuperação</h2>
+          <p>Guarde uma cópia dos projetos, caligrafias, modelos de papel, cadernos e preferências em um arquivo JSON.</p>
+          <p>O arquivo inclui textos e amostras de caligrafia. Guarde-o em um local privado. Os arquivos são processados no navegador.</p>
+          <div class="actions">
+            <button type="button" id="downloadStudioBackup">Baixar backup</button>
+            <button type="button" id="chooseStudioBackup">Importar backup</button>
+            <input type="file" id="studioBackupFile" accept=".json,application/json" hidden>
+          </div>
+          <p id="studioBackupStatus" role="status"></p>
+          <div class="actions" id="backupReview" hidden>
+            <button type="button" id="confirmStudioBackup" class="primary">Restaurar dados</button>
+            <button type="button" id="cancelStudioBackup">Cancelar</button>
+          </div>
+          <button type="button" id="reloadStudioBackup" hidden>Recarregar configurações</button>
+        </section>
       </details>
       <details class="lobby-panel" id="historyPanel">
         <summary>Histórico</summary>
-        <h3>Fontes recentes</h3>
+        <h2>Fontes recentes</h2>
         <div id="recentFonts" class="lobby-history"></div>
-        <h3>Folhas recentes</h3>
+        <h2>Folhas recentes</h2>
         <p>Até 10 folhas exportadas ou enviadas para impressão ficam neste navegador.</p>
         <div id="recentSheets" class="lobby-history"></div>
         <p id="historyStatus" role="status"></p>
@@ -112,6 +295,32 @@
   </section>
 
   <div class="workspace" id="workspace" hidden>
+    <section class="studio-panel scan-panel" id="scanPanel" hidden aria-label="Digitalização de texto"><h2>Digitalizar texto</h2></section>
+    <div class="editor-bar" aria-label="Projeto atual">
+      <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
+      <p id="projectStatus" class="note" role="status"></p>
+      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#cadernos">Cadernos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
+      <div class="actions editor-tools" data-requires-handwriting hidden>
+        <button type="button" id="undoText" disabled>Desfazer texto</button>
+        <button type="button" id="redoText" disabled>Refazer texto</button>
+        <button type="button" id="importText">Importar TXT</button>
+        <input id="importTextFile" type="file" accept=".txt,text/plain" hidden>
+        <p id="importTextStatus" class="note" role="status"></p>
+      </div>
+      <details id="projectVersions">
+        <summary>Histórico de versões</summary>
+        <div class="actions">
+          <button type="button" id="saveVersion">Guardar versão do projeto</button>
+        </div>
+        <div id="versionList" class="actions"></div>
+        <p class="note" id="versionStatus" role="status"></p>
+      </details>
+      <nav class="mobile-editor-nav actions" id="mobileEditorNav" aria-label="Modo do editor" data-requires-handwriting hidden>
+        <a href="#step2" class="button">Escrever</a>
+        <a href="#personalizar" class="button">Personalizar</a>
+        <a href="#documento" class="button">Visualizar</a>
+      </nav>
+    </div>
   <!-- Coluna esquerda: controles -->
   <div class="controls">
 
@@ -127,6 +336,14 @@
 
       <div class="step-body">
         <p id="replacementHint" class="step-desc" hidden>Use uma fonte salva ou envie uma foto da sua caligrafia. Depois, envie a folha com o texto que você quer reescrever.</p>
+        <ol class="calibration-steps" aria-label="Etapas da caligrafia">
+          <li><button type="button" data-calibration-step="prepare" aria-current="step">1. Preparar</button></li>
+          <li><button type="button" data-calibration-step="capture">2. Capturar</button></li>
+          <li><button type="button" data-calibration-step="process" disabled>3. Processar</button></li>
+          <li><button type="button" data-calibration-step="review" disabled>4. Revisar</button></li>
+          <li><button type="button" data-calibration-step="finish" disabled>5. Finalizar</button></li>
+        </ol>
+        <div data-calibration-panel="prepare">
         <label class="source-label" for="sourceMode">Tipo de foto</label>
         <select id="sourceMode" aria-describedby="manuscriptGuide">
           <option value="manuscript">Foto de manuscrito (IA)</option>
@@ -145,39 +362,33 @@
         </p>
 
         <div class="actions">
-          <button id="template" type="button" hidden>Baixar folha modelo</button>
+          <button id="template" type="button" hidden>Baixar folha modelo (PNG)</button>
+          <button id="printTemplate" type="button" hidden>Imprimir ou salvar PDF</button>
+          <button type="button" class="primary" id="goCapture">Continuar para captura</button>
+        </div>
+        </div>
+        <div data-calibration-panel="capture" hidden>
+        <h3>Envie a foto da sua escrita</h3>
+        <div class="actions capture-zone" id="captureZone">
           <label class="button primary" for="file" id="uploadLabel">Enviar foto do caderno</label>
-          <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
           <input class="file" id="file" type="file" accept="image/*">
+          <label class="button" for="cameraFile">Usar câmera</label>
+          <input class="file" id="cameraFile" type="file" accept="image/*" capture="environment">
+          <p class="note capture-note">Você também pode arrastar uma foto para cá.</p>
+          <p class="note capture-note" id="photoQuality" role="status" hidden></p>
         </div>
 
-        <details class="manual-samples" id="savedFontPanel">
-          <summary>Fontes salvas</summary>
-          <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
-          <label class="field" for="savedFont">Escolher fonte</label>
-          <select id="savedFont" disabled>
-            <option value="">Nenhuma fonte salva</option>
-          </select>
-          <div class="actions">
-            <button id="loadFont" type="button" disabled>Usar fonte salva</button>
-          </div>
-          <form id="saveFontForm" hidden>
-            <label class="field" for="fontName">Nome da fonte atual</label>
-            <input id="fontName" type="text" maxlength="60" required>
-            <div class="actions">
-              <button type="submit">Salvar fonte atual</button>
-            </div>
-          </form>
-          <p id="fontStatus" class="step-desc" role="status"></p>
-        </details>
+        </div>
         <p id="status" role="status" class="status-msg"></p>
-        <div class="actions" data-requires-handwriting hidden>
-          <a class="button primary" href="#step2">Ir para o editor</a>
-        </div>
-        <label class="check-option" id="keepSamplesOption" hidden>
-          <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
-        </label>
-
+        <div data-calibration-panel="process" hidden>
+          <h3>Confira a orientação da foto</h3>
+          <p id="processingQuality" class="note"></p>
+          <canvas id="capturePreview" aria-label="Orientação atual da foto" hidden></canvas>
+          <div class="actions">
+            <button type="button" id="rotateCapture">Girar 90° e processar</button>
+            <button id="cancelReading" type="button" hidden>Cancelar leitura</button>
+            <button type="button" id="goManual" hidden>Recortar letras manualmente</button>
+          </div>
         <!-- Área de marcação de cantos -->
         <div id="alignment" hidden>
           <div class="alignment-hint">
@@ -190,13 +401,28 @@
             <span id="cp3" class="cp">3</span>
             <span id="cp4" class="cp">4</span>
           </div>
-          <canvas id="photo" aria-label="Foto para marcar os cantos da grade"></canvas>
+          <p class="note" id="gridKeyboardHint">No teclado, mova o cursor com as setas, segure Shift para passos maiores e pressione Enter para marcar.</p>
+          <canvas id="photo" tabindex="0" aria-label="Foto para marcar os cantos da grade" aria-describedby="gridKeyboardHint"></canvas>
           <div class="actions">
+            <button id="detectCorners" type="button">Detectar cantos</button>
             <button id="reset" type="button">Refazer marcação</button>
-            <button class="primary" id="extract" type="button" disabled>Usar minha letra</button>
+            <button class="primary" id="extract" type="button" disabled>Extrair para revisão</button>
           </div>
         </div>
 
+        </div>
+        <div data-calibration-panel="review" hidden>
+          <h3>Revise os recortes</h3>
+          <label class="check-option" id="keepSamplesOption" hidden>
+            <input id="keepSamples" type="checkbox"> Manter amostras anteriores e completar as letras que faltam
+          </label>
+          <label class="check-option" id="appendVariantsOption" hidden>
+            <input id="appendVariants" type="checkbox"> Adicionar alternativas aos caracteres já ativos
+          </label>
+          <label for="calibrationPhrase">Frase de teste</label>
+          <input type="text" id="calibrationPhrase" value="Minha letra tem vida." maxlength="90">
+          <p class="note" id="calibrationMissing" role="status"></p>
+          <div class="calibration-preview" id="calibrationPreview" aria-hidden="true"></div>
         <details id="manualSamples" class="manual-samples" hidden>
           <summary>Recortar uma letra na foto</summary>
           <p id="manualHint" class="step-desc">Toque em dois cantos opostos ao redor de uma única letra. Depois, digite o caractere desse recorte.</p>
@@ -208,8 +434,9 @@
               <option value="400">4×</option>
             </select>
           </div>
+          <p class="note" id="cropKeyboardHint">No teclado, use as setas para mover o cursor, Shift para passos maiores e Enter para marcar.</p>
           <div class="crop-viewport">
-            <canvas id="manualPhoto" aria-label="Foto do manuscrito" aria-describedby="manualHint"></canvas>
+            <canvas id="manualPhoto" tabindex="0" aria-label="Foto do manuscrito" aria-describedby="manualHint cropKeyboardHint"></canvas>
           </div>
           <div class="actions">
             <label for="manualLetter">Caractere do recorte</label>
@@ -233,16 +460,50 @@
             </div>
           </div>
           <p id="sampleSummary" role="status" class="step-desc"></p>
+          <p class="note">Selecione até quatro recortes válidos por caractere. Você também pode recortar outras ocorrências da mesma letra na foto.</p>
           <div id="sampleGrid" class="sample-grid"></div>
           <p id="sampleSelection" class="step-desc" role="status"></p>
           <button id="applySamples" class="primary" type="button" disabled>Usar letras selecionadas</button>
         </section>
 
+        </div>
+        <div data-calibration-panel="finish" hidden>
+          <h3>Sua caligrafia está pronta</h3>
+          <form id="saveFontForm" hidden>
+            <label class="field" for="fontName">Nome da fonte atual</label>
+            <input id="fontName" type="text" maxlength="60" required>
+            <div class="actions">
+              <button type="submit">Salvar fonte atual</button>
+            </div>
+          </form>
+          <p class="note" id="calibrationSaveStatus" role="status"></p>
+          <a class="button primary" href="#step2">Ir para o editor</a>
         <!-- Prévia dos glifos extraídos -->
         <details id="glyphPreview" class="manual-samples" hidden>
-          <summary>Ver caracteres da fonte</summary>
+          <summary>Ver caracteres e alternativas da fonte</summary>
+          <p class="note">A amostra principal é usada no modo uniforme. Alterações aqui afetam a caligrafia ativa e podem ser guardadas na biblioteca.</p>
           <div id="glyphGrid" class="glyph-grid"></div>
         </details>
+        </div>
+        <details class="manual-samples" id="savedFontPanel">
+          <summary>Fontes salvas</summary>
+          <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
+          <label class="field" for="savedFont">Escolher fonte</label>
+          <select id="savedFont" disabled>
+            <option value="">Nenhuma fonte salva</option>
+          </select>
+          <div class="actions">
+            <button id="loadFont" type="button" disabled>Usar fonte salva</button>
+          </div>
+          <div class="actions">
+            <button type="button" id="renameFont" disabled>Renomear fonte</button>
+            <button type="button" id="duplicateFont" disabled>Duplicar fonte</button>
+            <button type="button" id="updateSavedFont" disabled>Atualizar com as amostras ativas</button>
+            <button type="button" id="deleteFont" disabled>Excluir fonte</button>
+          </div>
+          <p id="fontStatus" class="step-desc" role="status"></p>
+        </details>
+
       </div>
     </div>
 
@@ -253,10 +514,10 @@
           <h2>Editor de texto</h2>
         </div>
       </div>
-      <div class="step-body">
+      <div class="step-body" id="editorFields">
         <details class="manual-samples" id="replacementPanel" hidden>
           <summary>Substituir texto de uma imagem</summary>
-          <p class="step-desc">Envie a folha que contém o texto. O Traço monta uma nova folha com a sua caligrafia.</p>
+          <p class="step-desc">Envie a folha que contém o texto e revise a leitura. Para recriar a folha, aplique uma caligrafia no Studio.</p>
           <div class="actions">
             <label for="replacementFile" class="button primary">Enviar folha para reescrever</label>
             <input id="replacementFile" class="file" type="file" accept="image/*">
@@ -268,9 +529,44 @@
             <button id="useReplacementText" type="button">Substituir texto do editor</button>
           </div>
         </details>
+        <div id="writingContent">
         <label class="field" for="draft">Conteúdo</label>
+        <div class="actions">
+          <button type="button" id="insertPageBreak">Inserir quebra de página</button>
+          <button type="button" id="removePageBreak" disabled>Remover quebra próxima</button>
+        </div>
+        <p class="note">O símbolo ↡ indica uma quebra de página.</p>
         <textarea id="draft" rows="7" maxlength="30000" placeholder="Coloque o texto que você quer aqui"></textarea>
-        <div class="char-count"><span id="charCount">0</span> / 30.000 caracteres</div>
+        <div class="char-count"><span id="wordCount">0 palavras</span> · <span id="charCount">0</span> / 30.000 caracteres</div>
+        <details class="manual-samples" id="mathPanel">
+          <summary>Matemática e ciências</summary>
+          <label for="mathMode">Renderizar blocos matemáticos</label>
+          <select id="mathMode"><option value="off">Desativado</option><option value="on">Ativado</option></select>
+          <form id="mathForm">
+            <label for="mathKind">Tipo de expressão</label>
+            <select id="mathKind">
+              <option value="equation">Equação ou fórmula química</option>
+              <option value="fraction">Fração</option>
+              <option value="root">Raiz</option>
+              <option value="power">Potência</option>
+              <option value="subscript">Índice inferior</option>
+              <option value="matrix">Tabela ou matriz</option>
+              <option value="flow">Diagrama de duas etapas</option>
+            </select>
+            <label for="mathFirst" id="mathFirstLabel">Expressão</label>
+            <input type="text" id="mathFirst" maxlength="280" autocomplete="off" spellcheck="false" required>
+            <label for="mathSecond" id="mathSecondLabel" hidden></label>
+            <input type="text" id="mathSecond" maxlength="280" autocomplete="off" spellcheck="false" hidden>
+            <div id="mathSymbols" class="actions" aria-label="Símbolos matemáticos"></div>
+            <p class="note" id="mathHint"></p>
+            <label class="check-option"><input type="checkbox" id="mathInline"> Inserir na mesma linha do texto</label>
+            <canvas id="mathFormulaPreview" aria-hidden="true" hidden></canvas>
+            <p class="note" id="mathFeedback" role="status"></p>
+            <button type="submit" class="primary">Inserir no documento</button>
+          </form>
+        </details>
+        </div>
+        <div id="editorSettings">
 
         <div class="settings">
           <label>
@@ -304,11 +600,61 @@
             </select>
           </label>
         </div>
+        <details class="manual-samples" id="variationSettings">
+          <summary>Variações da caligrafia</summary>
+          <label for="variationMode">Modo da escrita</label>
+          <select id="variationMode">
+            <option value="uniform">Uniforme</option>
+            <option value="natural">Natural</option>
+            <option value="custom">Personalizado</option>
+          </select>
+          <p class="note" id="variationHint"></p>
+          <div class="settings" id="customVariations" hidden>
+            <label><span class="settings-label">Alternar amostras</span>
+              <select id="variationSamples"><option value="on">Sim</option><option value="off">Não</option></select>
+            </label>
+            <label><span class="settings-label">Inclinação</span>
+              <select id="variationTilt"><option value="0">Fixa</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Altura na linha</span>
+              <select id="variationBaseline"><option value="0">Fixa</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Tamanho</span>
+              <select id="variationSize"><option value="0">Fixo</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Espaçamento</span>
+              <select id="variationSpacing"><option value="0">Fixo</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+            <label><span class="settings-label">Intensidade da tinta</span>
+              <select id="variationInk"><option value="0">Uniforme</option><option value="1" selected>Sutil</option><option value="2">Mais visível</option></select>
+            </label>
+          </div>
+        </details>
         <details class="manual-samples">
           <summary>Espaçamento e papel</summary>
           <div class="settings">
             <label>
-              <span class="settings-label">Entre linhas</span>
+              <span class="settings-label">Margens</span>
+            <select id="pageMargin">
+              <option value="model">Padrão do modelo</option>
+              <option value="10">10 mm</option><option value="15">15 mm</option>
+              <option value="20">20 mm</option><option value="25">25 mm</option>
+            </select>
+          </label>
+          <label>
+            <span class="settings-label">Orientação</span>
+            <select id="pageOrientation">
+              <option value="portrait">Retrato</option><option value="landscape">Paisagem</option>
+            </select>
+          </label>
+          <label>
+            <span class="settings-label">Entre palavras</span>
+            <select id="wordSpacing">
+              <option value="0.75">Compacto</option><option value="1" selected>Normal</option><option value="1.5">Amplo</option>
+            </select>
+          </label>
+          <label>
+            <span class="settings-label">Entre linhas</span>
               <select id="lineSpacing">
                 <option value="1.5">Compacto</option>
                 <option value="1.95" selected>Normal</option>
@@ -333,6 +679,22 @@
             </select>
           </label>
           <label>
+            <span class="settings-label">Cor das linhas e pontos</span>
+            <select id="rulingColor">
+              <option value="auto">Combinar com o papel</option>
+              <option value="slate">Cinza</option><option value="blue">Azul</option>
+              <option value="rose">Rosa</option><option value="green">Verde</option>
+            </select>
+          </label>
+          <label>
+            <span class="settings-label">Distância da pauta ou grade</span>
+            <select id="rulingSpacing">
+              <option value="auto">Automática</option>
+              <option value="1">1 mm (grade)</option><option value="5">5 mm</option><option value="8">8 mm</option>
+              <option value="10">10 mm</option><option value="12">12 mm</option>
+            </select>
+          </label>
+          <label>
             <span class="settings-label">Cor da folha</span>
             <select id="paperColor">
               <option value="cream">Creme</option>
@@ -344,6 +706,7 @@
           </label>
           </div>
         </details>
+        </div>
       </div>
     </div>
 
@@ -359,11 +722,28 @@
       <div class="actions">
         <button type="button" id="png">Baixar PNG</button>
         <button type="button" class="primary" id="print">Salvar PDF</button>
+        <button type="button" id="openExportOptions">Mais opções de exportação</button>
       </div>
     </div>
+    <nav class="actions page-navigation" id="pageNavigation" aria-label="Páginas do documento" hidden>
+      <button type="button" id="previousPage">Anterior</button>
+      <label for="activePage">Página</label>
+      <select id="activePage"></select>
+      <button type="button" id="nextPage">Próxima</button>
+    </nav>
+    <p id="pageRenderStatus" class="step-desc" role="status"></p>
+    <p id="mathRenderStatus" class="step-desc" role="status"></p>
     <p id="previewSource" class="step-desc">Caligrafia da sua foto</p>
     <p id="missing" role="status"></p>
-    <div class="paper-bed">
+    <div class="actions preview-display" aria-label="Visualização do documento">
+      <label for="previewZoom">Zoom</label>
+      <select id="previewZoom">
+        <option value="0.75">75%</option><option value="1" selected>Ajustar à largura</option>
+        <option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option>
+      </select>
+      <button type="button" id="fullscreenPreview" aria-pressed="false">Tela cheia</button>
+    </div>
+    <div class="paper-bed" id="previewPaperBed">
       <div id="pages" aria-label="Páginas geradas"></div>
     </div>
   </section>
@@ -371,13 +751,86 @@
   </div>
 </main>
 
-<!-- ───── Footer ───── -->
-<footer class="site-footer">
-  <div class="shell footer-inner">
-    <span class="footer-logo">Traço.</span>
-    <span>As fotos são processadas no seu aparelho.</span>
+</div>
+<dialog id="paperModelDialog" aria-labelledby="paperModelTitle">
+  <div class="paper-dialog-header">
+    <h2 id="paperModelTitle">Modelo de papel</h2>
+    <button type="button" id="closePaperModel">Fechar</button>
   </div>
-</footer>
-
+  <div class="paper-dialog-body">
+    <div id="paperLargePreview" aria-hidden="true"></div>
+    <div>
+      <p id="paperModelDescription"></p>
+      <form id="paperModelForm" hidden>
+        <label for="paperModelName">Nome do modelo</label>
+        <input type="text" id="paperModelName" maxlength="60" required>
+        <div class="settings" id="paperModelFields"></div>
+        <div class="actions"><button type="submit" class="primary">Salvar modelo</button></div>
+      </form>
+      <div class="actions" id="paperModelOptions">
+        <button type="button" class="primary" id="applyPaperModel">Usar modelo</button>
+        <button type="button" id="editPaperModel">Editar</button>
+        <button type="button" id="exportPaperModel">Exportar JSON</button>
+        <button type="button" id="deletePaperModel">Excluir modelo</button>
+      </div>
+      <p class="note" id="paperModelStatus" role="status"></p>
+    </div>
+  </div>
+</dialog>
+<dialog id="notebookDialog" aria-labelledby="notebookDialogTitle">
+  <div class="paper-dialog-header">
+    <h2 id="notebookDialogTitle">Criar caderno</h2>
+    <button type="button" id="closeNotebookDialog">Fechar</button>
+  </div>
+  <form id="notebookForm">
+    <label for="notebookName">Título<input type="text" id="notebookName" maxlength="60" required></label>
+    <label for="notebookCategory">Categoria<input type="text" id="notebookCategory" maxlength="40" placeholder="Ex.: Escola"></label>
+    <label for="notebookCover">Capa
+      <select id="notebookCover">
+        <option value="navy">Azul noite</option><option value="indigo">Índigo</option>
+        <option value="forest">Verde floresta</option><option value="clay">Terracota</option>
+      </select>
+    </label>
+    <p class="note" id="notebookFormStatus" role="status"></p>
+    <button type="submit" class="primary">Salvar caderno</button>
+  </form>
+</dialog>
+<dialog id="documentExportDialog" aria-labelledby="documentExportTitle">
+  <div class="paper-dialog-header">
+    <h2 id="documentExportTitle">Exportar documento</h2>
+    <button type="button" id="closeExportOptions">Fechar</button>
+  </div>
+  <form id="documentExportForm">
+    <label for="exportName">Nome do arquivo<input type="text" id="exportName" maxlength="80" required></label>
+    <div class="settings">
+      <label for="exportFormat">Formato
+        <select id="exportFormat"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="pdf">PDF</option></select>
+      </label>
+      <label for="exportResolution">Resolução
+        <select id="exportResolution"><option value="96">96 dpi</option><option value="150" selected>150 dpi</option><option value="300">300 dpi</option></select>
+      </label>
+      <label for="exportPageModel">Tamanho da folha<select id="exportPageModel"><option value="">Do documento</option></select></label>
+      <label for="exportOrientation">Orientação
+        <select id="exportOrientation"><option value="">Do documento</option><option value="portrait">Retrato</option><option value="landscape">Paisagem</option></select>
+      </label>
+    </div>
+    <label for="exportPages">Páginas<input type="text" id="exportPages" maxlength="100" placeholder="Todas" aria-describedby="exportPagesHint"></label>
+    <p id="exportPagesHint" class="note">Use, por exemplo, 1, 3-5. Deixe em branco para exportar todas. Mudar o papel pode alterar a paginação.</p>
+    <label for="jpegQuality" id="jpegQualityOption" hidden>Qualidade JPEG
+      <select id="jpegQuality"><option value=".75">Compacta</option><option value=".9" selected>Alta</option><option value=".98">Máxima</option></select>
+    </label>
+    <label class="check-option" id="exportTransparentOption"><input type="checkbox" id="exportTransparent"> Fundo transparente no PNG</label>
+    <p class="note" id="exportFormatHint"></p>
+    <p class="note" id="exportStatus" role="status"></p>
+    <button type="submit" class="primary" id="submitExport">Exportar</button>
+  </form>
+</dialog>
+<div id="documentExportPrint" hidden></div>
+<div id="notebookPrint" hidden></div>
+<div id="calibrationPrint" hidden></div>
+<aside id="studioUpdate" aria-label="Atualização do Traço Studio" hidden>
+  <p id="studioUpdateStatus" role="status">Uma atualização do Traço Studio está disponível.</p>
+  <div class="actions"><button type="button" class="primary" id="applyStudioUpdate">Atualizar agora</button><button type="button" id="dismissStudioUpdate">Mais tarde</button></div>
+</aside>
 </body>
 </html>

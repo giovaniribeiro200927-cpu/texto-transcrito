@@ -1,0 +1,615 @@
+const studioProjects = (() => {
+  const root = document.documentElement;
+  const themeButtons = document.querySelectorAll('.theme-toggle');
+  const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+  const themeKey = 'traco.theme.v1';
+  let preferredTheme;
+  try { preferredTheme = localStorage.getItem(themeKey); } catch { /* Storage can be disabled. */ }
+
+  function updateTheme() {
+    const dark = preferredTheme ? preferredTheme === 'dark' : systemTheme.matches;
+    root.dataset.theme = dark ? 'dark' : 'light';
+    for (const button of themeButtons) button.setAttribute('aria-pressed', String(dark));
+  }
+
+  for (const button of themeButtons) button.onclick = () => {
+    preferredTheme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem(themeKey, preferredTheme); } catch { /* The current theme still applies. */ }
+    updateTheme();
+  };
+  systemTheme.addEventListener('change', updateTheme);
+  updateTheme();
+
+  const menus = document.querySelectorAll('[data-menu]');
+  function setMenu(button, expanded) {
+    const menu = byId(button.dataset.menu);
+    button.setAttribute('aria-expanded', String(expanded));
+    if (button.dataset.menu === 'studioNav') {
+      byId('studioLayout').dataset.menu = expanded ? 'expanded' : 'collapsed';
+    } else {
+      menu.classList.toggle('mobile-open', expanded);
+    }
+  }
+  const compact = matchMedia('(max-width: 960px)');
+  const studioMenu = document.querySelector('[data-menu="studioNav"]');
+  function syncMenu() { setMenu(studioMenu, !compact.matches); }
+  compact.addEventListener('change', syncMenu);
+  syncMenu();
+
+  for (const button of menus) button.onclick = () => setMenu(button, button.getAttribute('aria-expanded') !== 'true');
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    for (const button of menus) {
+      const menu = byId(button.dataset.menu);
+      if (button.getAttribute('aria-expanded') === 'true' && (menu.contains(document.activeElement) || button === document.activeElement)) {
+        setMenu(button, false);
+        button.focus();
+      }
+    }
+  });
+
+  const demo = byId('demoText');
+  const demoSamples = new Map();
+  let demoFrame;
+  function paintDemo() {
+    const text = demo.value;
+    const pen = '600 48px Caveat, "Segoe Print", "Comic Sans MS", cursive';
+    const measurement = canvas(1, 1).getContext('2d');
+    measurement.font = pen;
+    for (const character of text.normalize('NFC')) {
+      if (!character.trim() || demoSamples.has(character)) continue;
+      const metrics = measurement.measureText(character);
+      const left = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft));
+      const right = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight));
+      const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
+      const image = canvas(left + right + 4, baseline + Math.ceil(metrics.actualBoundingBoxDescent) + 2);
+      const context = image.getContext('2d');
+      context.font = pen;
+      context.fillText(character, left + 2, baseline);
+      demoSamples.set(character, {image, baseline});
+    }
+    render({target: byId('demoPaper'), text, samples: demoSamples});
+  }
+  demo.addEventListener('input', () => {
+    cancelAnimationFrame(demoFrame);
+    demoFrame = requestAnimationFrame(paintDemo);
+  });
+  paintDemo();
+  document.fonts.load('600 48px Caveat').then(fonts => {
+    if (!fonts.length) return;
+    demoSamples.clear();
+    paintDemo();
+  }).catch(() => { /* The demo uses the local cursive fallback. */ });
+
+  const locationPanels = {
+    studio: ['dashboard', 'projectPanel', 'fontOverview', 'studioGallery'],
+    projetos: ['projectPanel'],
+    fontes: ['fontOverview'],
+    biblioteca: ['studioGallery'],
+    cadernos: ['notebookPanel'],
+    historico: ['studioGallery'],
+    configuracoes: ['studioGallery'],
+    ajuda: ['studioHelp'],
+    novo: ['workspace'],
+    digitalizar: ['workspace'],
+    step1: ['workspace'],
+    step2: ['workspace'],
+    personalizar: ['workspace'],
+    documento: ['workspace'],
+  };
+  const panels = new Set(Object.values(locationPanels).flat());
+  const editor = byId('draft');
+  const projectName = byId('projectName');
+  const projectStatus = byId('projectStatus');
+  let projectId;
+  let saveTimer;
+  let loadingProject = false;
+  let projectListRequest = 0;
+  let lastRoute;
+  let generation = 0;
+  let versions = [];
+  let pendingWrite = Promise.resolve();
+  let failedSaveGeneration;
+
+  function projects(mode, action) {
+    return studioTransaction(['projects'], mode, stores => action(stores.projects));
+  }
+
+  async function flushProject() {
+    if (saveTimer && !await saveProject()) return false;
+    await pendingWrite;
+    if (failedSaveGeneration === generation) return saveProject();
+    return true;
+  }
+
+  function projectSnapshot() {
+    return {
+      name: projectName.value.trim() || 'Documento sem título',
+      text: editor.value,
+      settings: Object.fromEntries(sheetFields.map(id => [id, byId(id).value])),
+      samples: captureFont(),
+      updated: Date.now(),
+    };
+  }
+
+  async function saveProject() {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    if (loadingProject || (!projectId && !editor.value.trim() && !projectName.value.trim())) {
+      projectStatus.textContent = '';
+      return true;
+    }
+    if (!projectId) projectId = crypto.randomUUID();
+    const current = generation;
+    try {
+      const project = {id: projectId, ...projectSnapshot(), versions};
+      const write = pendingWrite.then(() => projects('readwrite', store => store.put(project)));
+      pendingWrite = write.catch(() => {});
+      await write;
+      if (current === generation) {
+        failedSaveGeneration = undefined;
+        projectStatus.textContent = 'Salvo neste navegador.';
+      }
+      return true;
+    } catch {
+      if (current === generation) {
+        failedSaveGeneration = generation;
+        projectStatus.textContent = 'O navegador não conseguiu salvar este projeto.';
+      }
+      return false;
+    }
+  }
+
+  function queueSave() {
+    if (loadingProject) return;
+    projectStatus.textContent = 'Salvando…';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveProject, 350);
+  }
+
+  editor.addEventListener('input', queueSave);
+  projectName.addEventListener('input', queueSave);
+  for (const field of sheetFields) byId(field).addEventListener('change', () => {
+    if (projectId || editor.value.trim()) queueSave();
+  });
+  document.addEventListener('traco:glyphs', () => {
+    if (projectId || editor.value.trim()) queueSave();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && saveTimer) void saveProject();
+  });
+
+  async function openProject(project) {
+    if (loadingProject) return false;
+    if (!await flushProject()) return false;
+    if (loadingProject) return false;
+    loadingProject = true;
+    try {
+      const samples = await restoreFont(project.samples);
+      generation++;
+      projectId = project.id;
+      versions = project.versions ?? [];
+      refreshVersions();
+      projectName.value = project.name;
+      clearManuscriptReview();
+      if (samples.length) {
+        activateGlyphs(samples, false);
+      } else {
+        glyphs.clear();
+        byId('keepSamplesOption').hidden = true;
+        byId('keepSamples').checked = false;
+        byId('appendVariants').checked = false;
+        updateAppendVariants();
+        savedFont.onchange();
+        for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
+        byId('glyphPreview').hidden = true;
+        byId('status').hidden = true;
+        byId('replacementPanel').hidden = true;
+      }
+      applySettings(project.settings, true);
+      editor.value = project.text;
+      resetTextHistory();
+      updateCharCount();
+      render();
+      projectStatus.textContent = 'Salvo neste navegador.';
+      location.hash = glyphs.size ? '#step2' : '#step1';
+      return true;
+    } catch {
+      byId('projectList').prepend(Object.assign(document.createElement('p'), {textContent: 'Este projeto não pôde ser aberto.'}));
+      return false;
+    } finally {
+      loadingProject = false;
+    }
+  }
+
+  const versionStatus = byId('versionStatus');
+  function refreshVersions() {
+    const list = byId('versionList');
+    list.replaceChildren();
+    if (!versions.length) {
+      list.textContent = 'As versões que você guardar vão aparecer aqui.';
+      return;
+    }
+    const format = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short', timeStyle: 'medium'});
+    for (const version of versions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `Restaurar · ${format.format(version.updated)}`;
+      button.onclick = async () => {
+        if (loadingProject || !window.confirm('Restaurar esta versão? O estado atual será guardado no histórico.')) return;
+        const backup = projectSnapshot();
+        const history = [backup, ...versions.filter(item => item !== version), version].slice(0, 10);
+        if (await openProject({id: projectId, ...version, versions: history})) {
+          versionStatus.textContent = await saveProject() ? 'Versão restaurada.' : 'Versão aberta. O navegador não conseguiu salvá-la.';
+        } else {
+          versionStatus.textContent = 'Não foi possível restaurar esta versão.';
+        }
+      };
+      list.append(button);
+    }
+  }
+
+  byId('saveVersion').onclick = async () => {
+    if (loadingProject) return;
+    if (!editor.value.trim() && !projectName.value.trim() && !projectId) {
+      versionStatus.textContent = 'Digite um texto ou dê um nome ao projeto para guardar a primeira versão.';
+      return;
+    }
+    const current = generation;
+    const previous = versions;
+    const next = [projectSnapshot(), ...versions].slice(0, 10);
+    versions = next;
+    const saved = await saveProject();
+    if (current !== generation || versions !== next) return;
+    if (!saved) versions = previous;
+    refreshVersions();
+    versionStatus.textContent = saved ? 'Versão guardada.' : 'O navegador não conseguiu guardar a versão.';
+  };
+
+  async function listProjects() {
+    const list = byId('projectList');
+    const current = ++projectListRequest;
+    if (saveTimer) await saveProject();
+    await pendingWrite;
+    try {
+      const entries = await projects('readonly', store => store.getAll());
+      if (current !== projectListRequest) return;
+      entries.sort((first, second) => second.updated - first.updated);
+      list.replaceChildren();
+      if (!entries.length) {
+        list.textContent = 'Seus documentos aparecem aqui depois que você nomear um projeto ou começar a escrever.';
+        return;
+      }
+      const recent = lastRoute === 'studio' ? entries.slice(0, 3) : entries;
+      for (const [index, project] of recent.entries()) {
+        const action = document.createElement('button');
+        const date = new Date(project.updated).toLocaleDateString('pt-BR');
+        action.type = 'button';
+        action.textContent = (index === 0 ? 'Continuar · ' : '') + project.name + ' · ' + date;
+        action.onclick = () => openProject(project);
+        list.append(action);
+      }
+    } catch {
+      if (current === projectListRequest) list.textContent = 'O navegador não conseguiu carregar seus projetos.';
+    }
+  }
+
+  function listFonts() {
+    const list = byId('dashboardFonts');
+    list.replaceChildren();
+    for (const font of savedFonts()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = font.name;
+      button.onclick = () => {
+        byId('savedFontPanel').open = true;
+        savedFont.value = font.name;
+        savedFont.onchange();
+        location.hash = '#step1';
+        loadFont.click();
+      };
+      list.append(button);
+    }
+    if (!list.children.length) list.textContent = 'Crie e salve uma caligrafia para encontrá-la aqui.';
+  }
+
+  async function startNewProject() {
+    if (!await flushProject()) return;
+    generation++;
+    projectId = undefined;
+    versions = [];
+    refreshVersions();
+    versionStatus.textContent = '';
+    projectName.value = '';
+    editor.value = '';
+    resetTextHistory();
+    updateCharCount();
+    render();
+    projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
+    location.hash = glyphs.size ? '#step2' : '#step1';
+  }
+
+  const routeTitles = {
+    projetos: 'Projetos do Traço Studio', fontes: 'Caligrafias do Traço Studio',
+    biblioteca: 'Biblioteca do Traço Studio', historico: 'Histórico do Traço Studio',
+    configuracoes: 'Configurações do Traço Studio', ajuda: 'Ajuda do Traço Studio',
+    novo: 'Novo projeto no Traço Studio', digitalizar: 'Digitalização no Traço Studio',
+    step1: 'Caligrafia no Traço Studio', step2: 'Editor do Traço Studio',
+    personalizar: 'Personalização do documento', documento: 'Documento manuscrito',
+  };
+  let focusRoute;
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a[href^="#"]');
+    if (!link || link.id === 'skipContent' || event.defaultPrevented || event.metaKey || event.ctrlKey
+      || event.shiftKey || event.altKey) return;
+    focusRoute = link.hash === location.hash ? undefined : link.hash;
+  }, true);
+
+  function focusDestination(target) {
+    if (focusRoute !== location.hash) return;
+    focusRoute = undefined;
+    const destination = target.querySelector('h1, h2, h3') ?? target;
+    if (!destination.hasAttribute('tabindex')) destination.tabIndex = -1;
+    destination.focus({preventScroll: true});
+  }
+
+  function routeStudio() {
+    const route = location.hash.slice(1);
+    const active = Object.hasOwn(locationPanels, route) ? locationPanels[route] : undefined;
+    const landing = !active;
+    const routeTitle = byId('studioRouteTitle');
+    routeTitle.textContent = Object.hasOwn(routeTitles, route) ? routeTitles[route] : '';
+    routeTitle.hidden = !routeTitle.textContent;
+    byId('landing').hidden = !landing;
+    byId('studioLayout').hidden = landing;
+    byId('skipContent').href = landing ? '#landingMain' : '#estudio';
+    for (const id of panels) byId(id).hidden = !active?.includes(id);
+    for (const link of byId('studioNav').querySelectorAll('a')) {
+      if (link.hash === location.hash) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    }
+
+    if (lastRoute !== route) {
+      setMenu(document.querySelector('[data-menu="marketingNav"]'), false);
+      if (compact.matches) setMenu(studioMenu, false);
+    }
+    lastRoute = route;
+    if (landing) {
+      const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
+      if (route && route !== 'inicio') target?.scrollIntoView();
+      else window.scrollTo(0, 0);
+      if (target) focusDestination(target);
+      return;
+    }
+    if (!byId('projectPanel').hidden) {
+      byId('projectTitle').textContent = route === 'studio' ? 'Projetos recentes' : 'Meus projetos';
+      void listProjects();
+    }
+    if (!byId('fontOverview').hidden) listFonts();
+
+    const galleryOnly = ['historico', 'configuracoes'].includes(route);
+    byId('studioGallery').querySelector('.lobby-heading').hidden = galleryOnly;
+    byId('studioGallery').querySelector('.lobby-gallery > h2').hidden = galleryOnly;
+    byId('lobbyOptions').hidden = galleryOnly;
+    byId('paperLibraryActions').hidden = galleryOnly;
+    byId('paperLibraryStatus').hidden = galleryOnly;
+    byId('lobbyEmpty').classList.toggle('hide-gallery-status', galleryOnly);
+    byId('settingsPanel').hidden = route !== 'configuracoes';
+    byId('historyPanel').hidden = route !== 'historico';
+    if (route === 'configuracoes') byId('settingsPanel').open = true;
+    if (route === 'historico') {
+      byId('historyPanel').open = true;
+      void showHistory();
+    } else {
+      byId('historyPanel').open = false;
+    }
+    byId('workspace').dataset.editorMode = route;
+    for (const link of byId('mobileEditorNav').querySelectorAll('a')) {
+      if (link.hash === location.hash) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+    byId('scanPanel').hidden = route !== 'digitalizar';
+    if (route === 'digitalizar') {
+      byId('replacementHint').hidden = false;
+      byId('replacementPanel').hidden = false;
+      byId('replacementPanel').open = true;
+    }
+    const replacementParent = route === 'digitalizar' ? byId('scanPanel') : byId('editorFields');
+    if (byId('replacementPanel').parentElement !== replacementParent) replacementParent.prepend(byId('replacementPanel'));
+    if (!glyphs.size && route !== 'digitalizar') {
+      byId('replacementPanel').hidden = true;
+    }
+    if (route === 'novo') {
+      void startNewProject();
+      return;
+    }
+    const mobileEditor = matchMedia('(max-width: 700px)').matches;
+    const destination = ['digitalizar', 'step1', 'step2', 'personalizar', 'documento'].includes(route)
+      ? byId(route === 'digitalizar' ? 'scanPanel'
+        : route === 'personalizar' ? 'step2'
+        : mobileEditor && route === 'documento' && glyphs.size ? 'mobileEditorNav' : route)
+      : byId('estudio');
+    const target = destination.hidden ? byId('step1') : destination;
+    target.scrollIntoView();
+    const routeSection = ['historico','configuracoes'].includes(route)
+      ? byId(route === 'historico' ? 'historyPanel' : 'settingsPanel').querySelector('summary')
+      : byId(active[0]);
+    focusDestination(target.id === 'estudio' ? routeSection : target);
+  }
+
+  function nearestPageBreak() {
+    const caret = editor.selectionStart;
+    const previous = caret ? editor.value.lastIndexOf('↡', caret - 1) : -1;
+    const next = editor.value.indexOf('↡', caret);
+    if (previous < 0) return next;
+    if (next < 0) return previous;
+    return caret - previous <= next - caret ? previous : next;
+  }
+
+  function updatePageBreakButton() {
+    byId('removePageBreak').disabled = !editor.value.includes('↡');
+  }
+
+  byId('insertPageBreak').onclick = () => {
+    if (editor.value.length - (editor.selectionEnd - editor.selectionStart) >= editor.maxLength) return;
+    editor.setRangeText('↡', editor.selectionStart, editor.selectionEnd, 'end');
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    editor.focus();
+  };
+  byId('removePageBreak').onclick = () => {
+    const index = nearestPageBreak();
+    if (index < 0) return;
+    editor.setRangeText('', index, index + 1, 'end');
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+    editor.focus();
+  };
+  editor.addEventListener('input', updatePageBreakButton);
+  document.addEventListener('traco:draft', updatePageBreakButton);
+
+  const undo = byId('undoText');
+  const redo = byId('redoText');
+  const importFile = byId('importTextFile');
+  const importStatus = byId('importTextStatus');
+  let textHistory = [editor.value];
+  let textPosition = 0;
+  let editRevision = 0;
+  let importRequest = 0;
+
+  function updateHistoryButtons() {
+    undo.disabled = textPosition === 0;
+    redo.disabled = textPosition === textHistory.length - 1;
+  }
+
+  function resetTextHistory() {
+    textHistory = [editor.value];
+    textPosition = 0;
+    editRevision++;
+    importStatus.textContent = '';
+    updateHistoryButtons();
+    updatePageBreakButton();
+  }
+
+  function recordText() {
+    if (editor.value === textHistory[textPosition]) return;
+    textHistory.splice(textPosition + 1);
+    textHistory.push(editor.value);
+    if (textHistory.length > 60) textHistory.shift();
+    textPosition = textHistory.length - 1;
+    editRevision++;
+    updateHistoryButtons();
+  }
+
+  function restoreText(offset) {
+    const target = textPosition + offset;
+    if (target < 0 || target >= textHistory.length) return;
+    textPosition = target;
+    editor.value = textHistory[target];
+    editRevision++;
+    updateHistoryButtons();
+    editor.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
+  undo.onclick = () => restoreText(-1);
+  redo.onclick = () => restoreText(1);
+  editor.addEventListener('input', recordText);
+  editor.addEventListener('keydown', event => {
+    if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    restoreText(key === 'y' || event.shiftKey ? 1 : -1);
+  });
+  document.addEventListener('traco:draft', recordText);
+
+  byId('importText').onclick = () => importFile.click();
+  importFile.onchange = async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    const current = ++importRequest;
+    const revision = editRevision;
+    try {
+      if (file.size > editor.maxLength * 4 + 3) {
+        importStatus.textContent = 'O arquivo excede o limite de 30.000 caracteres.';
+        return;
+      }
+      const text = (await file.text()).replace(/\r\n?/g, '\n');
+      if (current !== importRequest || revision !== editRevision) return;
+      if (!text.trim() || text.includes('\0') || text.length > editor.maxLength) {
+        importStatus.textContent = 'Escolha um TXT com conteúdo e até 30.000 caracteres.';
+        return;
+      }
+      if (editor.value && editor.value !== text && !window.confirm('Substituir o texto atual pelo conteúdo do arquivo?')) return;
+      editor.value = text;
+      editor.dispatchEvent(new Event('input', {bubbles: true}));
+      importStatus.textContent = 'Texto importado.';
+      location.hash = '#step2';
+    } catch {
+      if (current === importRequest && revision === editRevision) importStatus.textContent = 'Não foi possível abrir o TXT.';
+    }
+  };
+
+  byId('skipContent').addEventListener('click', event => {
+    event.preventDefault();
+    byId(event.currentTarget.hash.slice(1)).focus();
+  });
+  document.addEventListener('traco:draft', queueSave);
+  document.addEventListener('traco:paper-model', () => {
+    if (projectId || projectName.value.trim() || editor.value.trim()) queueSave();
+  });
+  document.addEventListener('traco:history-open', () => {
+    generation++;
+    projectId = undefined;
+    versions = [];
+    refreshVersions();
+    versionStatus.textContent = '';
+    projectName.value = '';
+    editRevision++;
+    queueMicrotask(resetTextHistory);
+  });
+  const preview = byId('documento');
+  const zoom = byId('previewZoom');
+  const fullscreen = byId('fullscreenPreview');
+  function expandedPreview() {
+    return document.fullscreenElement === preview || preview.classList.contains('focused-preview');
+  }
+
+  function updateFullscreen() {
+    fullscreen.setAttribute('aria-pressed', String(expandedPreview()));
+    fullscreen.textContent = expandedPreview() ? 'Sair da tela cheia' : 'Tela cheia';
+  }
+
+  async function exitFullscreen() {
+    preview.classList.remove('focused-preview');
+    document.body.classList.remove('focused-preview-open');
+    if (document.fullscreenElement === preview) await document.exitFullscreen().catch(() => {});
+    updateFullscreen();
+  }
+
+  zoom.onchange = () => byId('previewPaperBed').style.setProperty('--preview-zoom', `${Number(zoom.value) * 100}%`);
+  fullscreen.onclick = async () => {
+    if (expandedPreview()) {
+      await exitFullscreen();
+      return;
+    }
+    try {
+      await preview.requestFullscreen();
+    } catch {
+      preview.classList.add('focused-preview');
+      document.body.classList.add('focused-preview-open');
+    }
+    updateFullscreen();
+  };
+  document.addEventListener('fullscreenchange', updateFullscreen);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && preview.classList.contains('focused-preview')) {
+      void exitFullscreen();
+      fullscreen.focus();
+    }
+  });
+  window.addEventListener('hashchange', () => { if (expandedPreview()) void exitFullscreen(); });
+  window.addEventListener('hashchange', routeStudio);
+  refreshVersions();
+  routeStudio();
+  return {openProject, projectSnapshot, flushProject};
+})();

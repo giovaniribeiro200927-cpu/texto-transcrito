@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Traço Studio — Estúdio de escrita",
+  "short_name": "Traço Studio",
+  "description": "Crie documentos manuscritos com sua própria caligrafia.",
+  "lang": "pt-BR",
+  "start_url": "./#studio",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f5f7",
+  "theme_color": "#4f46c9",
+  "icons": [
+    {"src": "traco-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "traco-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "traco-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

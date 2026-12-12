@@ -223,7 +223,7 @@ const handwriting = (() => {
 
   function samples(page, recognition, transcription, allowed, inkRGB) {
     const result = new Map();
-    const quality = new Map();
+
     recognition.forEach((parts, index) => {
       const letters = Array.from((transcription[index] ?? '').normalize('NFC')).filter(letter => letter.trim());
       const located = parts.flatMap(part => locateSamples(page, part));
@@ -248,14 +248,19 @@ const handwriting = (() => {
           (crop.agreed && crop.score >= .77 && crossing <= .145)
         );
         const confidence = (crop.corrected ? .75 : crop.score) - crossing * .9 + (suggested ? .20 : 0);
-        if (confidence <= (quality.get(crop.letter) ?? -Infinity)) continue;
+        const choices = result.get(crop.letter) ?? [];
+        if (choices.length >= 3 && confidence <= choices.at(-1).confidence) continue;
         const glyph = makeSample(page, crop, inkRGB, scale, baseline);
-        glyph.suggested = suggested;
-        quality.set(crop.letter, confidence);
-        result.set(crop.letter, glyph);
+        choices.push({glyph, confidence, suggested});
+        choices.sort((a, b) => b.confidence - a.confidence);
+        choices.length = Math.min(choices.length, 3);
+        result.set(crop.letter, choices);
       }
     });
-    return new Map(allowed.filter(letter => result.has(letter)).map(letter => [letter, result.get(letter)]));
+    return new Map(allowed.filter(letter => result.has(letter)).map(letter => {
+      const [best, ...alternates] = result.get(letter);
+      return [letter, {...best.glyph, suggested: best.suggested, variants: alternates.map(candidate => candidate.glyph)}];
+    }));
   }
 
   return {prepare, samples, manualSample};
