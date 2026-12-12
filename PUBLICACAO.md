@@ -26,3 +26,18 @@ Sirva JavaScript como `text/javascript` ou `application/javascript`, CSS como `t
 5. Teste backup e recuperação em perfis separados. Guarde uma cópia dos dados de teste antes de limpar o armazenamento do navegador.
 
 A prévia do Cloud é temporária. Os parâmetros do servidor público devem ser confirmados no ambiente de hospedagem.
+
+## Observação do domínio público em 12/12/2026
+
+| Verificação | Resultado |
+| --- | --- |
+| `https://trancrtext.healthlife.app.br/` | HTTP 200, `text/html`, versão anterior com `app.js?v=17` |
+| `http://trancrtext.healthlife.app.br/` | HTTP 200 no ambiente de teste, sem redirecionamento observado para HTTPS |
+| Cache da página inicial | `public, max-age=0, must-revalidate` |
+| Cabeçalhos da página inicial | CSP, HSTS, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy` ausentes na resposta observada |
+| `/privacidade.html`, `/service-worker.js`, `/manifest.webmanifest` e `/sitemap.xml` | HTTP 404 |
+| `/robots.txt` | HTTP 200 |
+
+A verificação foi somente leitura. Os caminhos novos e a política de cabeçalhos devem ser conferidos no servidor que receber a versão reformulada. Instalação pela tela inicial, câmera física, VoiceOver e TalkBack precisam de aparelhos reais.
+
+A prévia passou nos perfis emulados de iPhone 13 (WebKit) e Pixel 7 (Chromium). Os testes verificaram o layout, o controle de câmera e a entrada de uma foto simulada.
