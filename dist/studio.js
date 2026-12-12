@@ -30,7 +30,7 @@ const studioProjects = (() => {
       menu.classList.toggle('mobile-open', expanded);
     }
   }
-  const compact = matchMedia('(max-width: 960px)');
+  const compact = matchMedia('(max-width: 719px)');
   const studioMenu = document.querySelector('[data-menu="studioNav"]');
   function syncMenu() { setMenu(studioMenu, !compact.matches); }
   compact.addEventListener('change', syncMenu);
