@@ -9,11 +9,12 @@ const path = require('node:path');
   const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
   const server = http.createServer((req, res) => {
     const file = path.basename(new URL(req.url, 'http://localhost').pathname) || 'index.html';
+    if (new URL(req.url, 'http://localhost').pathname === '/index.html') return res.writeHead(307, {Location:'/'}).end();
     const ext = path.extname(file);
     const location = path.join(__dirname, '../dist', file);
     if (!types[ext] || !fs.existsSync(location)) return res.writeHead(404).end();
     let body = fs.readFileSync(location);
-    if (file === 'service-worker.js' && updatePublished) body = body.toString().replace('${prefix}v6','${prefix}v7');
+    if (file === 'service-worker.js' && updatePublished) body = body.toString().replace('${prefix}v7','${prefix}v8').replace('    await self.skipWaiting();','');
     res.writeHead(200, {'Content-Type': types[ext], 'Cache-Control':'no-store'}).end(body);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -26,6 +27,9 @@ const path = require('node:path');
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType:'text/css', body:''}));
     await page.goto(base+'/#configuracoes');
     await page.getByText('Studio pronto para uso offline neste navegador.',{exact:true}).waitFor();
+    await page.goto(base+'/#step1');
+    await page.reload();
+    await page.locator('#sourceMode').waitFor({state:'visible'});
     const manifest = await (await page.request.get(base+'/manifest.webmanifest')).json();
     assert.equal(manifest.display,'standalone');
     for (const icon of manifest.icons) {
@@ -81,8 +85,8 @@ const path = require('node:path');
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
     await page.getByText('Uma atualização do Traço Studio está disponível.',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Atualizar agora'}).click();
-    await page.waitForFunction(async () => (await caches.keys()).some(name => name.endsWith(':v7'))
-      && !(await caches.keys()).some(name => name.endsWith(':v6')));
+    await page.waitForFunction(async () => (await caches.keys()).some(name => name.endsWith(':v8'))
+      && !(await caches.keys()).some(name => name.endsWith(':v7')));
     await page.goto(base+'/#projetos');
     await page.getByRole('button',{name:/Continuar · Projeto local/}).click();
     assert.equal(await page.locator('#draft').inputValue(),'Texto que deve sobreviver à atualização.');

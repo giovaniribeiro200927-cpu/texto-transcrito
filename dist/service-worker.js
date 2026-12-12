@@ -1,7 +1,7 @@
 const prefix = `traco-studio:${self.registration.scope}:`;
-const cacheName = `${prefix}v6`;
+const cacheName = `${prefix}v7`;
 const shell = [
-  'index.html', 'privacidade.html', 'style.css?v=11', 'studio.css?v=13', 'traco.svg',
+  'privacidade.html', 'style.css?v=11', 'studio.css?v=13', 'traco.svg',
   'manifest.webmanifest', 'traco-192.png', 'traco-512.png', 'traco-maskable.png',
   'handwriting.js?v=5', 'grid-detection.js?v=1', 'letter-variation.js?v=1',
   'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=31', 'calibration.js?v=2', 'paper-library.js?v=1',
@@ -17,6 +17,14 @@ self.addEventListener('install', event => {
     const cache = await caches.open(cacheName);
     const requests = [...known].map(url => new Request(url, {cache: 'reload'}));
     await cache.addAll(requests);
+    const entry = await fetch(scope.href, {cache: 'reload'});
+    if (!entry.ok || new URL(entry.url).origin !== scope.origin) throw new Error('Studio indisponível');
+    // Navegações usam redirect: manual. Guarde o HTML sem o sinalizador redirected.
+    const headers = new Headers(entry.headers);
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+    await cache.put(scope.href, new Response(await entry.blob(), {status: entry.status, headers}));
+    await self.skipWaiting();
   })());
 });
 
@@ -38,9 +46,9 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== scope.origin) return;
-  const entry = request.mode === 'navigate' && [scope.pathname, appURL.pathname].includes(url.pathname)
-    ? appURL.href : url.href;
-  if (!known.has(entry)) return;
+  const mainNavigation = request.mode === 'navigate' && [scope.pathname, appURL.pathname].includes(url.pathname);
+  const entry = mainNavigation ? scope.href : url.href;
+  if (!mainNavigation && !known.has(entry)) return;
   event.respondWith((async () => {
     const cache = await caches.open(cacheName);
     return (await cache.match(entry)) ?? fetch(request);
