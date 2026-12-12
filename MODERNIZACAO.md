@@ -159,3 +159,9 @@ As instruções para os cabeçalhos e a verificação de homologação estão em
 A prévia oferece zoom de 75% a 200% e tela cheia. Navegadores sem a API de tela cheia usam uma visualização ampliada no próprio Studio. Esses controles se aplicam à tela. As dimensões de impressão e exportação continuam definidas pelo documento ou pelo diálogo de exportação.
 
 O painel de matemática pode inserir expressões no meio do texto com delimitadores `\(...\)`. Fórmulas maiores podem ser reduzidas para caber na linha. O diagrama simples de duas etapas usa duas caixas e uma seta, na mesma prévia e nas exportações. Tabelas e diagramas usam uma linha própria.
+
+### Imagens no documento
+
+Em **Escrever → Imagens do documento**, é possível inserir PNG, JPEG ou WebP, selecionar uma imagem, alterar seu nome descritivo, ajustar largura e alinhamento ou remover o elemento. A foto ocupa um bloco e pode ser movida recortando e colando sua marca em outra linha. O projeto guarda até 12 imagens. O processamento local reduz imagens para até 900 pixels no lado maior e limita a entrada a 12 MB.
+
+Projetos, versões, backups, folhas do histórico e exportações de cadernos guardam os dados necessários para reabrir as imagens. A prévia, os PNGs e a impressão usam o mesmo desenho. Em imagens muito grandes, a cópia pode ser convertida em JPEG para reduzir o tamanho do projeto. A seleção é feita pelo painel de imagens e pela marca no texto.

@@ -27,8 +27,10 @@ const path = require('node:path');
       image.getContext('2d').fillRect(3,4,7,13);
       const png = image.toDataURL();
       const samples = [{character:'A', baseline:17, png, variants:[{baseline:18, png}]}];
-      const version = {name:'Projeto de teste', text:'Versão inicial', settings:{pageModel:'a4'}, samples, updated:1};
-      const project = {...version, id:'project-test', text:'Documento recuperável', updated:2, versions:[version]};
+      const figure = {id:'7b07d45f-cc99-4dfd-be74-7a154c82702e', uri:png, width:50, align:'center', name:'Imagem da versão'};
+      const version = {name:'Projeto de teste', text:'Versão inicial\n' + documentImages.marker(figure.id),
+        settings:{pageModel:'a4'}, samples, figures:[figure], updated:1};
+      const project = {...version, id:'project-test', text:'Documento recuperável', figures:[], updated:2, versions:[version]};
       const book = {
         id:'book-test', name:'Caderno de teste', cover:'forest', category:'Escola', updated:2,
         divisions:[{id:'division-test', name:'Geral', pages:[{projectId:project.id, favorite:true}]}],
@@ -76,7 +78,8 @@ const path = require('node:path');
         stores => [stores.projects.getAll(), stores.notebooks.getAll()]);
       return {projects, notebooks, fonts:savedFonts(), paper:JSON.parse(localStorage.getItem('traco.paper-library.v1'))};
     });
-    assert.equal(restored.projects[0].versions[0].text,'Versão inicial');
+    assert.ok(restored.projects[0].versions[0].text.startsWith('Versão inicial'));
+    assert.equal(restored.projects[0].versions[0].figures[0].name,'Imagem da versão');
     assert.equal(restored.notebooks[0].divisions[0].pages[0].projectId,'project-test');
     assert.equal(restored.fonts[0].samples[0].variants[0].baseline,18);
     assert.ok(restored.paper.favorites.includes('custom-test'));

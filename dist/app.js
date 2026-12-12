@@ -1352,6 +1352,7 @@ function render(demo) {
   if (!demo && !glyphs.size) return;
   const pages = demo?.target ?? byId('pages');
   const samples = demo?.samples ?? glyphs;
+  const figures = demo ? demo.figures ?? new Map() : documentImages.active;
   pages.replaceChildren();
 
   const previewSettings = demo?.paperSettings;
@@ -1548,12 +1549,23 @@ function render(demo) {
 
   function* layoutTokens() {
     const splitText = /↡|\n|[^\S\n]+|[^\s↡]+/gu;
-    if (!mathEnabled || (!draft.includes('\\[') && !draft.includes('\\('))) {
+    const hasMath = mathEnabled && (draft.includes('\\[') || draft.includes('\\('));
+    if (!hasMath && !figures.size) {
       yield* draft.match(splitText) ?? [];
       return;
     }
     const lines = draft.split('\n');
     for (const [index, row] of lines.entries()) {
+      const imageId = row.trim().match(/^⟦imagem:([a-f0-9-]{36})⟧$/u)?.[1];
+      if (imageId && figures.has(imageId)) {
+        yield {image: figures.get(imageId)};
+        continue;
+      }
+      if (!hasMath) {
+        yield* row.match(splitText) ?? [];
+        if (index < lines.length - 1) yield '\n';
+        continue;
+      }
       const wrapped = row.trim().match(/^\\\[(.+?)\\\]$/u);
       if (wrapped && !row.includes('↡')) {
         try {
@@ -1606,6 +1618,22 @@ function render(demo) {
     y += rows * line;
   }
 
+  function paintDocumentImage({source, width, align}) {
+    const pictureWidth = (limit - margin) * width / 100;
+    const ratio = source.naturalHeight / source.naturalWidth;
+    const padding = size * .24;
+    const maxHeight = pageHeight - 2 * margin - 2 * padding;
+    const pictureHeight = Math.min(pictureWidth * ratio, maxHeight);
+    const fitWidth = pictureHeight / ratio;
+    if (y - size + pictureHeight + 2 * padding > pageHeight - margin + .01) newPage();
+    if (pageLimitReached) return;
+    const left = align === 'right' ? limit - fitWidth
+      : align === 'center' ? (margin + limit - fitWidth) / 2 : margin;
+    if (drawPage) ctx.drawImage(source, left, y - size + padding, fitWidth, pictureHeight);
+    x = margin;
+    y += line * Math.max(1, Math.ceil((pictureHeight + 2 * padding) / line));
+  }
+
   function paintInlineFormula(tree) {
     const block = mathLayout.measure(ctx, tree, size * .86);
     const fit = Math.min(1, (limit - margin) / block.width,
@@ -1634,7 +1662,8 @@ function render(demo) {
     if (token === '↡') { newPage(); continue; }
     if (token === '\n') { nextLine(); continue; }
     if (typeof token === 'object') {
-      if (token.inline) paintInlineFormula(token.formula);
+      if (token.image) paintDocumentImage(token.image);
+      else if (token.inline) paintInlineFormula(token.formula);
       else paintFormula(token.formula);
       continue;
     }
@@ -1958,7 +1987,8 @@ async function rememberSheet(format, exported) {
   if (!text.trim() || !glyphSource.size) return;
   try {
     const settings = exported?.paperSettings ?? Object.fromEntries(sheetFields.map(id => [id, byId(id).value]));
-    const sheet = {text, settings, samples: captureFont(glyphSource), format, created: Date.now()};
+    const sheet = {text, settings, samples: captureFont(glyphSource),
+      figures: documentImages.snapshot(text, exported?.figures), format, created: Date.now()};
     await sheetHistory('readwrite', store => {
       const add = store.add(sheet);
       const keys = store.getAllKeys();
@@ -1987,7 +2017,7 @@ async function reopenSheet(sheet) {
   const current = ++request;
   stopReading();
   try {
-    const samples = await restoreFont(sheet.samples);
+    const [samples, figures] = await Promise.all([restoreFont(sheet.samples), documentImages.hydrate(sheet.figures)]);
     if (current !== request) return;
     if (!await studioProjects.flushProject()) {
       historyStatus.textContent = 'O projeto atual não pôde ser salvo. Tente novamente antes de abrir esta folha.';
@@ -1998,6 +2028,7 @@ async function reopenSheet(sheet) {
     clearManuscriptReview();
     applySettings(sheet.settings, true);
     draft.value = sheet.text;
+    documentImages.replace(figures);
     updateCharCount();
     activateGlyphs(samples, false);
     location.hash = '#step2';

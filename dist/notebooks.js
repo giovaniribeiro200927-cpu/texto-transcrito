@@ -268,7 +268,7 @@
     if (!await studioProjects.flushProject()) throw new Error('save');
     const initial = studioProjects.projectSnapshot();
     const project = {
-      ...initial, id: newId(), name: 'Nova página', text: '', versions: [],
+      ...initial, id: newId(), name: 'Nova página', text: '', versions: [], figures: [],
       settings: {...initial.settings, pageModel: 'college', paper: 'lined', pageOrientation: 'portrait', pageMargin: 'model'},
     };
     await changeNotebook(bookId, book => {
@@ -398,8 +398,8 @@
         const project = documents.get(page.projectId);
         if (!project) throw new Error('missing project');
         const stage = document.createElement('div');
-        const samples = new Map(await restoreFont(project.samples));
-        const complete = render({target: stage, samples, text: project.text,
+        const [samples, figures] = await Promise.all([restoreFont(project.samples), documentImages.hydrate(project.figures)]);
+        const complete = render({target: stage, samples: new Map(samples), figures, text: project.text,
           paperSettings: project.settings, maxPages: 60 - pageCount});
         if (!complete) {
           target.replaceChildren();
