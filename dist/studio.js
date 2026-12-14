@@ -26,6 +26,11 @@ const studioProjects = (() => {
     button.setAttribute('aria-expanded', String(expanded));
     if (button.dataset.menu === 'studioNav') {
       byId('studioLayout').dataset.menu = expanded ? 'expanded' : 'collapsed';
+      const drawer = expanded && compact.matches;
+      byId('studioMenuBackdrop').hidden = !drawer;
+      byId('studioBottomMenu').setAttribute('aria-expanded', String(drawer));
+      byId('estudio').inert = drawer;
+      byId('studioBottomNav').inert = drawer;
     } else {
       menu.classList.toggle('mobile-open', expanded);
     }
@@ -36,9 +41,35 @@ const studioProjects = (() => {
   compact.addEventListener('change', syncMenu);
   syncMenu();
 
-  for (const button of menus) button.onclick = () => setMenu(button, button.getAttribute('aria-expanded') !== 'true');
+  let drawerOpener = studioMenu;
+  function closeStudioDrawer() {
+    setMenu(studioMenu, false);
+    drawerOpener.focus();
+  }
+
+  for (const button of menus) button.onclick = () => {
+    const expanded = button.getAttribute('aria-expanded') !== 'true';
+    setMenu(button, expanded);
+    if (button === studioMenu && compact.matches) {
+      drawerOpener = button;
+      if (expanded) byId('studioNav').querySelector('a').focus();
+    }
+  };
+  byId('studioBottomMenu').onclick = () => {
+    drawerOpener = byId('studioBottomMenu');
+    setMenu(studioMenu, true);
+    byId('studioNav').querySelector('a').focus();
+  };
+  byId('studioMenuBackdrop').onclick = closeStudioDrawer;
+  byId('studioNav').addEventListener('click', event => {
+    if (compact.matches && event.target.closest('a')?.hash === location.hash) closeStudioDrawer();
+  });
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
+    if (compact.matches && studioMenu.getAttribute('aria-expanded') === 'true') {
+      closeStudioDrawer();
+      return;
+    }
     for (const button of menus) {
       const menu = byId(button.dataset.menu);
       if (button.getAttribute('aria-expanded') === 'true' && (menu.contains(document.activeElement) || button === document.activeElement)) {
@@ -367,7 +398,7 @@ const studioProjects = (() => {
     byId('studioLayout').hidden = landing;
     byId('skipContent').href = landing ? '#landingMain' : '#estudio';
     for (const id of panels) byId(id).hidden = !active?.includes(id);
-    for (const link of byId('studioNav').querySelectorAll('a')) {
+    for (const link of document.querySelectorAll('#studioNav a, #studioBottomNav a')) {
       if (link.hash === location.hash) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
