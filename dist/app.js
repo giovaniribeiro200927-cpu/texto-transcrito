@@ -1348,6 +1348,69 @@ function evenInk(source, ink) {
   return image;
 }
 
+const inkWeights = new WeakMap();
+const balancedInk = new WeakMap();
+
+function inkStrokeWidth(image) {
+  if (inkWeights.has(image)) return inkWeights.get(image);
+  const {width, height} = image;
+  const {data} = image.getContext('2d').getImageData(0, 0, width, height);
+  const solid = (x, y) => x >= 0 && y >= 0 && x < width && y < height && data[(y * width + x) * 4 + 3] >= 128;
+  let area = 0;
+  let edge = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!solid(x, y)) continue;
+      area++;
+      edge += Number(!solid(x-1, y)) + Number(!solid(x+1, y)) + Number(!solid(x, y-1)) + Number(!solid(x, y+1));
+    }
+  }
+  const weight = edge ? 2 * area / edge : 0;
+  inkWeights.set(image, weight);
+  return weight;
+}
+
+function balanceInkWeight(source, target) {
+  const measured = inkStrokeWidth(source);
+  if (!target || measured <= target * 1.18) return source;
+  const radius = Math.min(4, measured * .36, (measured - target) * .55);
+  const cached = balancedInk.get(source);
+  if (cached?.radius === radius) return cached.image;
+
+  const {width, height} = source;
+  const original = source.getContext('2d').getImageData(0, 0, width, height);
+  const image = canvas(width, height);
+  const context = image.getContext('2d');
+  const output = context.createImageData(width, height);
+  output.data.set(original.data);
+  const neighbors = [];
+  const reach = Math.ceil(radius);
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const amount = Math.max(0, Math.min(1, radius + 1 - Math.hypot(x, y)));
+      if (amount && (x || y)) neighbors.push([x, y, amount]);
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const offset = (y * width + x) * 4 + 3;
+      const initial = original.data[offset];
+      if (!initial) continue;
+      let alpha = initial;
+      for (const [dx, dy, amount] of neighbors) {
+        const sx = x + dx;
+        const sy = y + dy;
+        const next = sx >= 0 && sx < width && sy >= 0 && sy < height ? original.data[(sy * width + sx) * 4 + 3] : 0;
+        alpha = Math.min(alpha, initial + (next - initial) * amount);
+      }
+      output.data[offset] = Math.max(initial * .16, alpha);
+    }
+  }
+  context.putImageData(output, 0, 0);
+  balancedInk.set(source, {radius, image});
+  return image;
+}
+
 function render(demo) {
   if (!demo && !glyphs.size) return;
   const pages = demo?.target ?? byId('pages');
@@ -1524,6 +1587,10 @@ function render(demo) {
   const supportGlyphs = new Map();
   let position = 0;
 
+  const strokeWeights = [...samples].filter(([character]) => /\p{L}/u.test(character))
+    .map(([, glyph]) => inkStrokeWidth(evenInk(glyph.image, inkHex))).filter(weight => weight > 0).sort((a, b) => a - b);
+  const typicalStroke = strokeWeights.length > 1 ? strokeWeights[Math.floor((strokeWeights.length - 1) / 2)] : 0;
+
   function metrics(character) {
     const place = position++;
     let primary = samples.get(character);
@@ -1553,7 +1620,7 @@ function render(demo) {
     const scale = sampleScale * (1 + (sizeShift ? sizeShift * variationValue(place, character, 13) : 0));
     const drawWidth = glyph.image.width * scale;
     return {
-      glyph: evenInk(glyph.image, inkHex),
+      glyph: balanceInkWeight(evenInk(glyph.image, inkHex), typicalStroke),
       accent,
       baseline: glyph.baseline * scale + (baselineShift ? baselineShift * variationValue(place, character, 29) : 0),
       height: glyph.image.height * scale,

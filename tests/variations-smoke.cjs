@@ -119,6 +119,39 @@ const path = require('node:path');
       render();
     });
     assert.equal(await page.locator('#missing').textContent(),'');
+    const strokeTest = await page.evaluate(() => {
+      function ring(thickness) {
+        const image = canvas(60, 60);
+        const context = image.getContext('2d');
+        context.lineWidth = thickness;
+        context.beginPath();
+        context.ellipse(30, 30, 14, 18, 0, 0, Math.PI * 2);
+        context.stroke();
+        return image;
+      }
+      const thin = ring(4);
+      const thick = ring(11);
+      const target = document.createElement('div');
+      const rendered = [];
+      const native = CanvasRenderingContext2D.prototype.drawImage;
+      CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+        if (this.canvas.parentElement === target) rendered.push(inkStrokeWidth(source));
+        return native.call(this, source, ...args);
+      };
+      try {
+        render({target, text:'aooo', samples:new Map([
+          ['a',{image:thin,baseline:48}], ['o',{image:thick,baseline:48}],
+          ['c',{image:thin,baseline:48}],
+        ])});
+      } finally {
+        CanvasRenderingContext2D.prototype.drawImage = native;
+      }
+      return {thin:inkStrokeWidth(thin), thick:inkStrokeWidth(thick), rendered};
+    });
+    assert.ok(strokeTest.thick > strokeTest.thin * 2);
+    assert.equal(strokeTest.rendered[0],strokeTest.thin);
+    assert.ok(strokeTest.rendered[1] < strokeTest.thick * .8);
+    assert.deepEqual(strokeTest.rendered.slice(1),Array(3).fill(strokeTest.rendered[1]));
     assert.deepEqual(errors,[]);
     console.log('OK: dois recortes manuais do mesmo caractere, alternância, modos, reabertura e PNG idêntico à prévia.');
   } finally {
