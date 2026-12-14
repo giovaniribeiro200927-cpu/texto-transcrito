@@ -101,6 +101,17 @@ const path = require('node:path');
     assert.equal(await page.evaluate(() => captureFont()[0].variants),undefined);
     const library = await page.evaluate(() => savedFonts().find(font => font.name === 'Minha caligrafia dinâmica').samples[0]);
     assert.equal(library.variants.length,1);
+    const normalized = await page.evaluate(() => {
+      function stroke(opacity) {
+        const image = canvas(15, 18);
+        const context = image.getContext('2d');
+        context.globalAlpha = opacity;
+        context.fillRect(3, 3, 8, 12);
+        return evenInk(image, [24, 35, 56]).getContext('2d').getImageData(6, 6, 1, 1).data[3];
+      }
+      return [stroke(.25), stroke(.95)];
+    });
+    assert.deepEqual(normalized,[255,255]);
     assert.deepEqual(errors,[]);
     console.log('OK: dois recortes manuais do mesmo caractere, alternância, modos, reabertura e PNG idêntico à prévia.');
   } finally {
