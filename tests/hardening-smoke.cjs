@@ -39,7 +39,7 @@ const path = require('node:path');
     const landing = await page.goto(base+'/#constructor');
     assert.equal(landing.headers()['content-security-policy'],"frame-ancestors 'self'");
     assert.equal(landing.headers()['x-content-type-options'],'nosniff');
-    await page.getByRole('heading',{name:/Sua letra/}).waitFor();
+    await page.getByRole('heading',{name:/O futuro da escrita/}).waitFor();
     await page.goto(base+'/#step1');
     assert.match(await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content'),/default-src 'none'/);
     await page.locator('#goCapture').click();

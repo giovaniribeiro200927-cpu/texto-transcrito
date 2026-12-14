@@ -26,9 +26,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=16">
+  <link rel="stylesheet" href="studio.css?v=17">
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#4f46c9">
+  <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
   <link rel="icon" href="traco.svg" type="image/svg+xml">
   <style id="printPageFormat"></style>
@@ -49,6 +49,7 @@
   <script src="document-export.js?v=2" defer></script>
   <script src="studio-backup.js?v=2" defer></script>
   <script src="studio-install.js?v=1" defer></script>
+  <script src="studio-commands.js?v=1" defer></script>
 </head>
 <body>
 
@@ -70,7 +71,7 @@
     <section class="hero" aria-labelledby="heroTitle">
       <div class="hero-copy">
         <p class="product-line">Estúdio inteligente de escrita digital</p>
-        <h1 id="heroTitle">Sua letra. Suas ideias. <em>Infinitas possibilidades.</em></h1>
+        <h1 id="heroTitle">O futuro da escrita tem <em>a sua letra.</em></h1>
         <p>Transforme sua caligrafia em uma experiência digital personalizada. Crie documentos, anotações e textos com sua própria identidade.</p>
         <div class="actions">
           <a class="button primary" href="#step1">Criar minha caligrafia</a>
@@ -121,6 +122,7 @@
   <header class="studio-bar">
     <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
     <div class="studio-bar-actions">
+      <button type="button" id="openStudioCommands" class="studio-icon-button" aria-label="Buscar ferramentas" aria-haspopup="dialog" aria-controls="studioCommands" aria-keyshortcuts="Control+k Meta+k"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg><span>Buscar ferramentas</span><kbd>Ctrl K</kbd></button>
       <a class="button studio-icon-button" href="#configuracoes" aria-label="Configurações do Studio" title="Configurações"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4"/></svg></a>
       <button type="button" class="theme-toggle studio-icon-button" aria-label="Tema escuro" title="Tema escuro" aria-pressed="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/></svg></button>
       <button type="button" class="menu-toggle studio-icon-button" data-menu="studioNav" aria-label="Menu do Studio" title="Menu do Studio" aria-controls="studioNav" aria-expanded="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -282,6 +284,10 @@
           <p>Depois da primeira visita com conexão, use projetos, modelos, cadernos e exportações sem internet. Para ler texto automaticamente de fotos, conecte-se à internet. A folha modelo e os recortes manuais funcionam offline.</p>
           <p id="installHint">Quando disponível, use Instalar aplicativo ou Adicionar à Tela de Início no menu do navegador.</p>
           <button type="button" id="installStudio" class="primary" hidden>Instalar Traço Studio</button>
+        </section>
+        <section aria-labelledby="studioStorageTitle">
+          <h2 id="studioStorageTitle">Armazenamento local</h2>
+          <p id="studioStorageUsage">Calculando espaço usado…</p>
         </section>
         <section aria-labelledby="backupTitle">
           <h2 id="backupTitle">Backup e recuperação</h2>
@@ -797,6 +803,16 @@
 </main>
 
 </div>
+<dialog id="studioCommands" aria-labelledby="studioCommandsTitle">
+  <header class="paper-dialog-header">
+    <h2 id="studioCommandsTitle">Central de comandos</h2>
+    <button type="button" id="closeStudioCommands">Fechar</button>
+  </header>
+  <label class="visually-hidden" for="studioCommandQuery">Buscar ferramentas e ações</label>
+  <input type="search" id="studioCommandQuery" placeholder="O que você deseja fazer?" autocomplete="off" autofocus>
+  <ul id="studioCommandResults" aria-label="Ações disponíveis"></ul>
+  <p id="studioCommandStatus" class="note" role="status" hidden>Nenhuma ferramenta encontrada.</p>
+</dialog>
 <dialog id="paperModelDialog" aria-labelledby="paperModelTitle">
   <div class="paper-dialog-header">
     <h2 id="paperModelTitle">Modelo de papel</h2>
