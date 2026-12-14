@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=15">
+  <link rel="stylesheet" href="studio.css?v=16">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#4f46c9">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -37,10 +37,11 @@
   <script src="letter-variation.js?v=1" defer></script>
   <script src="math-layout.js?v=2" defer></script>
   <script src="document-images.js?v=1" defer></script>
-  <script src="app.js?v=34" defer></script>
+  <script src="app.js?v=35" defer></script>
   <script src="calibration.js?v=3" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
+  <script src="editor-controls.js?v=1" defer></script>
   <script src="studio.js?v=13" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
@@ -605,6 +606,8 @@
         </details>
         </div>
         <div id="editorSettings">
+        <h3 class="personalize-title">Personalizar documento</h3>
+        <div id="visualEditorControls" hidden></div>
 
         <div class="settings">
           <label>
@@ -744,6 +747,10 @@
           </label>
           </div>
         </details>
+        <figure class="settings-preview-card">
+          <figcaption>Prévia ao vivo <a href="#documento">Ver página inteira</a></figcaption>
+          <canvas id="settingsPreview" aria-label="Trecho da página manuscrita atual" hidden></canvas>
+        </figure>
         </div>
       </div>
     </div>

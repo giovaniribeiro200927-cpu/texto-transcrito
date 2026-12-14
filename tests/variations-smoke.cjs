@@ -71,7 +71,8 @@ const path = require('node:path');
     assert.equal(await pixels(),natural);
     await page.locator('#variationMode').selectOption('custom');
     for (const id of ['variationTilt','variationBaseline','variationSize','variationSpacing','variationInk']) {
-      await page.locator('#'+id).selectOption('0');
+      if (['variationTilt','variationInk'].includes(id)) await page.locator('#'+id+'Slider').fill('0');
+      else await page.locator('#'+id).selectOption('0');
     }
     await page.evaluate(() => render());
     await page.locator('#variationSamples').selectOption('on');

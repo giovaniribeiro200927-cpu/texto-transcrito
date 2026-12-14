@@ -1899,6 +1899,7 @@ function showDocumentPage() {
   byId('previousPage').disabled = current <= 1;
   byId('nextPage').disabled = current >= pages.children.length;
   byId('png').textContent = pages.children.length === 1 ? 'Baixar PNG' : `PNG da página ${current}`;
+  document.dispatchEvent(new Event('traco:page-rendered'));
 }
 
 byId('activePage').onchange = showDocumentPage;
