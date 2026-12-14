@@ -1,11 +1,11 @@
 const prefix = `traco-studio:${self.registration.scope}:`;
-const cacheName = `${prefix}v14`;
+const cacheName = `${prefix}v15`;
 const shell = [
-  'privacidade.html', 'style.css?v=11', 'studio.css?v=17', 'traco.svg',
+  'privacidade.html', 'style.css?v=11', 'studio.css?v=18', 'traco.svg',
   'manifest.webmanifest', 'traco-192.png', 'traco-512.png', 'traco-maskable.png',
   'handwriting.js?v=5', 'grid-detection.js?v=1', 'letter-variation.js?v=1',
-  'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=35', 'calibration.js?v=3', 'paper-library.js?v=1',
-  'project-storage.js?v=1', 'editor-controls.js?v=1', 'studio.js?v=13', 'document-image-editor.js?v=1', 'math-editor.js?v=2', 'notebooks.js?v=2',
+  'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=36', 'calibration.js?v=3', 'paper-library.js?v=1',
+  'project-storage.js?v=1', 'editor-controls.js?v=1', 'studio.js?v=14', 'document-image-editor.js?v=1', 'math-editor.js?v=2', 'notebooks.js?v=2',
   'document-export.js?v=2', 'studio-backup.js?v=2', 'studio-install.js?v=1', 'studio-commands.js?v=1',
 ];
 const scope = new URL(self.registration.scope);
