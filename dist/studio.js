@@ -335,7 +335,7 @@ const studioProjects = (() => {
       button.type = 'button';
       button.textContent = font.name;
       button.onclick = () => {
-        byId('savedFontPanel').open = true;
+        selectHandwritingSource(true);
         savedFont.value = font.name;
         savedFont.onchange();
         location.hash = '#step1';

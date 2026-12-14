@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=17">
+  <link rel="stylesheet" href="studio.css?v=18">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -37,12 +37,12 @@
   <script src="letter-variation.js?v=1" defer></script>
   <script src="math-layout.js?v=2" defer></script>
   <script src="document-images.js?v=1" defer></script>
-  <script src="app.js?v=35" defer></script>
+  <script src="app.js?v=36" defer></script>
   <script src="calibration.js?v=3" defer></script>
   <script src="paper-library.js?v=1" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=13" defer></script>
+  <script src="studio.js?v=14" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=2" defer></script>
@@ -353,13 +353,21 @@
       <div class="step-header">
         <div>
           <h2>Sua caligrafia</h2>
-          <p class="step-desc">Crie amostras da sua letra a partir de uma foto.</p>
+          <p class="step-desc">Use uma foto ou uma fonte salva para escrever com sua letra.</p>
         </div>
         <span class="step-badge step-badge--todo" id="badge1">Pendente</span>
       </div>
 
       <div class="step-body">
         <p id="replacementHint" class="step-desc" hidden>Use uma fonte salva ou envie uma foto da sua caligrafia. Depois, envie a folha com o texto que você quer reescrever.</p>
+        <fieldset class="handwriting-source">
+          <legend>Como você quer gerar o manuscrito?</legend>
+          <div class="handwriting-source-options">
+            <label><input type="radio" name="handwritingSource" id="handwritingPhoto" checked> Usar foto</label>
+            <label><input type="radio" name="handwritingSource" id="handwritingSaved"> Usar fonte salva</label>
+          </div>
+        </fieldset>
+        <div id="photoHandwritingPanel">
         <ol class="calibration-steps" aria-label="Etapas da caligrafia">
           <li><button type="button" data-calibration-step="prepare" aria-current="step">1. Preparar</button></li>
           <li><button type="button" data-calibration-step="capture">2. Capturar</button></li>
@@ -509,8 +517,9 @@
           <div id="glyphGrid" class="glyph-grid"></div>
         </details>
         </div>
-        <details class="manual-samples" id="savedFontPanel">
-          <summary>Fontes salvas</summary>
+        </div>
+        <section id="savedFontPanel" aria-labelledby="savedFontTitle" hidden>
+          <h3 id="savedFontTitle">Fontes salvas</h3>
           <p class="step-desc">As fontes ficam salvas neste navegador. A foto original não é guardada.</p>
           <label class="field" for="savedFont">Escolher fonte</label>
           <select id="savedFont" disabled>
@@ -526,7 +535,8 @@
             <button type="button" id="deleteFont" disabled>Excluir fonte</button>
           </div>
           <p id="fontStatus" class="step-desc" role="status"></p>
-        </details>
+          <a class="button primary" id="savedFontEditor" href="#step2" hidden>Ir para o editor</a>
+        </section>
 
       </div>
     </div>

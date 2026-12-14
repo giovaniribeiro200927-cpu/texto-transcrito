@@ -488,3 +488,24 @@ button, .button { border-radius: 8px; }
   #openStudioCommands { inline-size: 44px; justify-content: center; }
   .studio-bar-actions { gap: 2px; }
 }
+
+.handwriting-source { min-width: 0; border: 0; padding: 0; margin: 0 0 1.25rem; }
+.handwriting-source legend { font-weight: 650; padding: 0; margin-block-end: .6rem; }
+.handwriting-source-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+}
+.handwriting-source-options label {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .55rem .6rem;
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.handwriting-source-options input { width: 1rem; height: 1rem; flex: none; accent-color: var(--green); margin: 0; }
+.handwriting-source-options label:has(:checked) { background: var(--wash); border-color: var(--green); }
+#savedFontPanel h3 { margin-block-start: 0; }

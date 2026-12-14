@@ -1,6 +1,17 @@
 // ─── Utilidades ───────────────────────────────────────────────────────────────
 const byId = id => document.getElementById(id);
 
+function selectHandwritingSource(useSavedFont) {
+  byId('handwritingSaved').checked = useSavedFont;
+  byId('handwritingPhoto').checked = !useSavedFont;
+  byId('savedFontPanel').hidden = !useSavedFont;
+  byId('photoHandwritingPanel').hidden = useSavedFont;
+}
+
+byId('handwritingSaved').addEventListener('change', () => selectHandwritingSource(true));
+byId('handwritingPhoto').addEventListener('change', () => selectHandwritingSource(false));
+selectHandwritingSource(byId('handwritingSaved').checked);
+
 document.addEventListener('click', event => {
   const link = event.target.closest('.lobby-option');
   if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -8,11 +19,12 @@ document.addEventListener('click', event => {
   byId('replacementHint').hidden = !replacement;
   if (replacement) byId('replacementPanel').open = true;
   const sourceMode = byId('sourceMode');
+  if (link.dataset.lobbySource) selectHandwritingSource(false);
   if (link.dataset.lobbySource && sourceMode.value !== link.dataset.lobbySource) {
     sourceMode.value = link.dataset.lobbySource;
     sourceMode.dispatchEvent(new Event('change'));
   }
-  if (link.hasAttribute('data-lobby-fonts')) byId('savedFontPanel').open = true;
+  if (link.hasAttribute('data-lobby-fonts')) selectHandwritingSource(true);
   if (link.dataset.lobbyModel) {
     const model = byId('pageModel');
     model.value = link.dataset.lobbyModel;
@@ -1128,6 +1140,7 @@ function showSavedFonts(selected = savedFont.value) {
 }
 
 savedFont.onchange = () => {
+  byId('savedFontEditor').hidden = true;
   for (const id of ['loadFont', 'renameFont', 'duplicateFont', 'deleteFont']) byId(id).disabled = !savedFont.value;
   byId('updateSavedFont').disabled = !savedFont.value || !glyphs.size;
 };
@@ -1176,6 +1189,7 @@ loadFont.onclick = async () => {
     rememberFont(name);
     setStatus(`Fonte “${name}” ativa. Você já pode escrever e exportar.`, 'success');
     fontStatus.textContent = `Fonte “${name}” carregada.`;
+    byId('savedFontEditor').hidden = false;
   } catch {
     if (current === request) fontStatus.textContent = 'Não foi possível carregar essa fonte.';
   } finally {
@@ -2222,7 +2236,7 @@ async function showHistory() {
     fonts.replaceChildren();
     for (const name of names.filter(name => available.has(name))) {
       historyButton(fonts, name, () => {
-        byId('savedFontPanel').open = true;
+        selectHandwritingSource(true);
         savedFont.value = name;
         savedFont.onchange();
         location.hash = '#step1';
