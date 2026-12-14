@@ -1332,7 +1332,7 @@ function evenInk(source, ink) {
 
   // Equaliza os traços principais e conserva a transparência das bordas.
   let reference = 255;
-  let remaining = Math.ceil(count * .20);
+  let remaining = Math.ceil(count * .35);
   while (reference > 8 && remaining > histogram[reference]) {
     remaining -= histogram[reference--];
   }
@@ -1493,7 +1493,32 @@ function render(demo) {
   const baselineShift = strength('variationBaseline') * size * .055;
   const sizeShift = strength('variationSize') * .045;
   const spacingShift = strength('variationSpacing') * size * .025;
-  const inkShift = strength('variationInk') * .065;
+  const inkShift = mode === 'custom' ? strength('variationInk') * .065 : 0;
+  let supportOpacity;
+  function matchedSupportOpacity() {
+    if (supportOpacity !== undefined) return supportOpacity;
+    const strokes = [...samples.values()].slice(0, 12);
+    const buffer = canvas(1, 1);
+    const context = buffer.getContext('2d', {willReadFrequently: true});
+    const values = [];
+    for (const {image} of strokes) {
+      buffer.width = Math.max(1, Math.ceil(image.width * sampleScale));
+      buffer.height = Math.max(1, Math.ceil(image.height * sampleScale));
+      context.drawImage(evenInk(image, inkHex), 0, 0, image.width * sampleScale, image.height * sampleScale);
+      const {data} = context.getImageData(0, 0, buffer.width, buffer.height);
+      let coverage = 0;
+      let pixels = 0;
+      for (let i = 3; i < data.length; i += 4) {
+        if (data[i] < 96) continue;
+        coverage += data[i];
+        pixels++;
+      }
+      if (pixels) values.push(coverage / (pixels * 255));
+    }
+    values.sort((a, b) => a - b);
+    supportOpacity = Math.max(.58, values[Math.floor(values.length / 2)] ?? 1);
+    return supportOpacity;
+  }
   const occurrences = new Map();
   const fallbackWidths = new Map();
   let position = 0;
@@ -1682,7 +1707,11 @@ function render(demo) {
         paintGlyph(letter);
       } else if (letter.character.trim()) {
         missing.add(letter.character);
-        if (drawPage) ctx.fillText(letter.character, x, y);
+        if (drawPage) {
+          ctx.globalAlpha = matchedSupportOpacity();
+          ctx.fillText(letter.character, x, y);
+          ctx.globalAlpha = 1;
+        }
       }
       x += letter.width;
     }
@@ -1853,7 +1882,7 @@ const defaultFields = [
 const newSheetDefaults = {
   pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto',
   mathMode:'off', variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
-  variationSize:'1', variationSpacing:'1', variationInk:'1',
+  variationSize:'1', variationSpacing:'1', variationInk:'0',
 };
 const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', ...Object.keys(newSheetDefaults)];
 const variationDetails = {

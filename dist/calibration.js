@@ -21,7 +21,7 @@
     missing.textContent = unavailable.length
       ? `Sem amostra nesta frase: ${unavailable.join(' ')}. A prévia usa a fonte de apoio.`
       : 'Todas as letras desta frase têm amostra.';
-    render({target: preview, text: phrase.value, samples, demoVariation: 'natural'});
+    render({target: preview, text: phrase.value, samples, demoVariation: 'uniform'});
   }
 
   function schedulePhrase() {
