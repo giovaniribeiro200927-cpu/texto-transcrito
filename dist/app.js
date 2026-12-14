@@ -1487,11 +1487,11 @@ function render(demo) {
 
   const mode = demo?.demoVariation ?? setting('variationMode', 'uniform');
   const variable = mode === 'natural' || mode === 'custom';
-  const alternateSamples = variable && (mode === 'natural' || setting('variationSamples', 'on') === 'on');
+  const alternateSamples = mode === 'custom' && setting('variationSamples', 'off') === 'on';
   const strength = id => variable ? mode === 'natural' ? 1 : Number(setting(id, '1')) : 0;
   const tilt = strength('variationTilt') * .035;
   const baselineShift = strength('variationBaseline') * size * .055;
-  const sizeShift = strength('variationSize') * .045;
+  const sizeShift = mode === 'custom' ? strength('variationSize') * .045 : 0;
   const spacingShift = strength('variationSpacing') * size * .025;
   const inkShift = mode === 'custom' ? strength('variationInk') * .065 : 0;
   let supportOpacity;
@@ -1521,11 +1521,20 @@ function render(demo) {
   }
   const occurrences = new Map();
   const fallbackWidths = new Map();
+  const supportGlyphs = new Map();
   let position = 0;
 
   function metrics(character) {
     const place = position++;
-    const primary = samples.get(character);
+    let primary = samples.get(character);
+    let accent;
+    if (!primary) {
+      const [base, mark, extra] = character.normalize('NFD');
+      if (!extra && ['̀','́','̂','̃','̈','̧'].includes(mark)) {
+        primary = samples.get(base);
+        if (primary) accent = mark;
+      }
+    }
     if (!primary) {
       let width = fallbackWidths.get(character);
       if (width === undefined) {
@@ -1535,7 +1544,7 @@ function render(demo) {
       return {width: character.trim() ? width : width * wordSpacing + (spacingShift ? spacingShift * variationValue(place, character, 7) : 0)};
     }
     let glyph = primary;
-    if (alternateSamples && primary.variants?.length) {
+    if (!accent && alternateSamples && primary.variants?.length) {
       const count = occurrences.get(character) ?? 0;
       const match = count % (primary.variants.length + 1);
       glyph = match ? primary.variants[match - 1] : primary;
@@ -1545,6 +1554,7 @@ function render(demo) {
     const drawWidth = glyph.image.width * scale;
     return {
       glyph: evenInk(glyph.image, inkHex),
+      accent,
       baseline: glyph.baseline * scale + (baselineShift ? baselineShift * variationValue(place, character, 29) : 0),
       height: glyph.image.height * scale,
       drawWidth,
@@ -1554,9 +1564,80 @@ function render(demo) {
     };
   }
 
+  function paintAccent(letter) {
+    const middle = letter.drawWidth / 2;
+    const radius = Math.max(1.4, Math.min(size * .135, letter.drawWidth * .33));
+    const top = -letter.baseline - size * .10;
+    ctx.strokeStyle = inkCSS;
+    ctx.lineWidth = Math.max(.65, size * .044);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    switch (letter.accent) {
+      case '́': ctx.moveTo(middle - radius * .55, top); ctx.lineTo(middle + radius * .55, top - radius); break;
+      case '̀': ctx.moveTo(middle - radius * .55, top - radius); ctx.lineTo(middle + radius * .55, top); break;
+      case '̂': ctx.moveTo(middle - radius, top); ctx.lineTo(middle, top - radius); ctx.lineTo(middle + radius, top); break;
+      case '̃':
+        ctx.moveTo(middle - radius, top);
+        ctx.bezierCurveTo(middle - radius * .35, top - radius * 1.7,
+          middle + radius * .25, top + radius * .8, middle + radius, top - radius * .5);
+        break;
+      case '̈':
+        ctx.moveTo(middle - radius * .65, top - radius * .25);
+        ctx.lineTo(middle - radius * .65, top - radius * .25 + .15);
+        ctx.moveTo(middle + radius * .65, top - radius * .25);
+        ctx.lineTo(middle + radius * .65, top - radius * .25 + .15);
+        break;
+      case '̧': {
+        const bottom = letter.height - letter.baseline;
+        ctx.moveTo(middle + radius * .3, bottom);
+        ctx.quadraticCurveTo(middle - radius * 1.4, bottom + radius, middle + radius * .35, bottom + radius);
+        ctx.quadraticCurveTo(middle + radius, bottom + radius * 2, middle - radius * .55, bottom + radius * 2.2);
+        break;
+      }
+    }
+    ctx.stroke();
+  }
+
+  function paintSupport(character) {
+    if (!samples.size) {
+      ctx.fillText(character, x, y);
+      return;
+    }
+    if (!supportGlyphs.has(character)) {
+      const factor = 3;
+      const width = Math.ceil((fallbackWidths.get(character) + size) * factor);
+      const height = Math.ceil(size * 2.5 * factor);
+      const inset = size * .45;
+      const baseline = size * 1.5;
+      const image = canvas(width, height);
+      const ink = image.getContext('2d', {willReadFrequently: true});
+      ink.scale(factor, factor);
+      ink.font = ctx.font;
+      ink.fillStyle = inkCSS;
+      ink.fillText(character, inset, baseline);
+      const pixels = ink.getImageData(0, 0, width, height);
+      const alpha = Uint8Array.from({length: width * height}, (_, index) => pixels.data[index * 4 + 3]);
+      for (let row = 1; row < height - 1; row++) {
+        for (let col = 1; col < width - 1; col++) {
+          const i = row * width + col;
+          if (!alpha[i]) continue;
+          const interior = Math.min(alpha[i], alpha[i-1], alpha[i+1], alpha[i-width], alpha[i+width]);
+          pixels.data[i * 4 + 3] = alpha[i] * .43 + interior * .57;
+        }
+      }
+      ink.putImageData(pixels, 0, 0);
+      supportGlyphs.set(character, {image, width:width / factor, height:height / factor, inset, baseline});
+    }
+    const support = supportGlyphs.get(character);
+    ctx.globalAlpha = matchedSupportOpacity();
+    ctx.drawImage(support.image, x - support.inset, y - support.baseline, support.width, support.height);
+    ctx.globalAlpha = 1;
+  }
+
   function paintGlyph(letter) {
     if (!drawPage) return;
-    if (!letter.angle && letter.opacity === 1) {
+    if (!letter.accent && !letter.angle && letter.opacity === 1) {
       ctx.drawImage(letter.glyph, x, y - letter.baseline, letter.drawWidth, letter.height);
       return;
     }
@@ -1565,6 +1646,7 @@ function render(demo) {
     ctx.rotate(letter.angle);
     ctx.globalAlpha = letter.opacity;
     ctx.drawImage(letter.glyph, 0, -letter.baseline, letter.drawWidth, letter.height);
+    if (letter.accent) paintAccent(letter);
     ctx.restore();
   }
 
@@ -1707,11 +1789,7 @@ function render(demo) {
         paintGlyph(letter);
       } else if (letter.character.trim()) {
         missing.add(letter.character);
-        if (drawPage) {
-          ctx.globalAlpha = matchedSupportOpacity();
-          ctx.fillText(letter.character, x, y);
-          ctx.globalAlpha = 1;
-        }
+        if (drawPage) paintSupport(letter.character);
       }
       x += letter.width;
     }
@@ -1881,13 +1959,13 @@ const defaultFields = [
 ];
 const newSheetDefaults = {
   pageMargin:'model', pageOrientation:'portrait', wordSpacing:'1', rulingColor:'auto', rulingSpacing:'auto',
-  mathMode:'off', variationMode:'uniform', variationSamples:'on', variationTilt:'1', variationBaseline:'1',
+  mathMode:'off', variationMode:'uniform', variationSamples:'off', variationTilt:'1', variationBaseline:'1',
   variationSize:'1', variationSpacing:'1', variationInk:'0',
 };
 const sheetFields = ['pageModel', 'paper', 'size', 'paperColor', 'inkColor', 'lineSpacing', 'letterSpacing', ...Object.keys(newSheetDefaults)];
 const variationDetails = {
   uniform: 'Usa a amostra principal de cada caractere, com tamanho e tinta constantes.',
-  natural: 'Alterna os recortes e aplica variações sutis de traço e espaçamento.',
+  natural: 'Mantém o mesmo recorte para cada letra, com variações sutis de inclinação e espaçamento.',
   custom: 'Escolha quais variações aparecem no documento.',
 };
 

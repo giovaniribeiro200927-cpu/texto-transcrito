@@ -74,6 +74,8 @@ const path = require('node:path');
       await page.locator('#'+id).selectOption('0');
     }
     await page.evaluate(() => render());
+    await page.locator('#variationSamples').selectOption('on');
+    await page.evaluate(() => render());
     const alternateOnly = await pixels();
     assert.notEqual(alternateOnly,uniform);
     await page.locator('#variationSamples').selectOption('off');
@@ -112,6 +114,11 @@ const path = require('node:path');
       return [stroke(.25), stroke(.95)];
     });
     assert.deepEqual(normalized,[255,255]);
+    await page.evaluate(() => {
+      byId('draft').value = 'ÁÁ';
+      render();
+    });
+    assert.equal(await page.locator('#missing').textContent(),'');
     assert.deepEqual(errors,[]);
     console.log('OK: dois recortes manuais do mesmo caractere, alternância, modos, reabertura e PNG idêntico à prévia.');
   } finally {
