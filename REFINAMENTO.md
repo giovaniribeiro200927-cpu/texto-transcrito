@@ -38,4 +38,6 @@ O dashboard mantém até três projetos recentes e oferece acesso direto à bibl
 
 A grade mostra um recorte do manuscrito produzido pelo Canvas, com os ajustes de papel e as amostras disponíveis. As miniaturas são calculadas quando ficam próximas da área visível. Elas usam até 280 caracteres da primeira parte do texto. Imagens anexadas e páginas posteriores não aparecem na miniatura. A lista carrega apenas os metadados visuais. O formato dos projetos armazenados permanece o mesmo.
 
-A próxima entrega desta fase inclui ações de gerenciamento dos projetos e refinamento do editor e da biblioteca de modelos.
+Projetos podem ser renomeados ou duplicados na biblioteca. As alterações leem e gravam o registro na mesma transação do IndexedDB. A duplicação preserva texto, configurações, amostras e imagens, com um identificador novo e seu próprio histórico a partir da cópia. Renomear preserva os vínculos com cadernos.
+
+Os próximos incrementos incluem organização por favoritos, pastas e etiquetas, lixeira recuperável e refinamento do editor e da biblioteca de modelos.

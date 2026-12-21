@@ -532,3 +532,11 @@ button, .button { border-radius: 8px; }
 .project-thumbnail canvas { display: block; width: 100%; height: auto; margin: 0; }
 .project-empty { grid-column: 1 / -1; }
 .project-empty p { margin-block: 0 4px; }
+
+#projectManagementStatus:empty, #projectManagementError:empty { display: none; }
+.managed-project { display: grid; align-content: start; gap: 4px; min-width: 0; }
+.project-manage { justify-self: end; min-height: 44px; background: transparent; border-color: transparent; }
+#projectManagement { width: min(420px, calc(100% - 24px)); color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius); padding: 20px; }
+#projectManagement::backdrop { background: #171d25a6; }
+#projectManagement h2 { margin-block-start: 0; }
+#managedProjectName { display: block; width: 100%; min-height: 44px; margin-block: 6px 12px; }

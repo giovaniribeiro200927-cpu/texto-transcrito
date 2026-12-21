@@ -281,6 +281,70 @@ const studioProjects = (() => {
 
   let projectEntries = [];
   let projectThumbnails;
+  let managedProjectId;
+  let managingProject = false;
+  const management = byId('projectManagement');
+  const managementForm = byId('projectManagementForm');
+  const managedName = byId('managedProjectName');
+  const managementError = byId('projectManagementError');
+
+  function manageProject(project) {
+    managedProjectId = project.id;
+    managedName.value = project.name;
+    managementError.textContent = '';
+    management.showModal();
+    managedName.select();
+  }
+
+  byId('closeProjectManagement').onclick = () => management.close();
+  management.addEventListener('cancel', event => {
+    if (managingProject) event.preventDefault();
+  });
+  managementForm.onsubmit = async event => {
+    event.preventDefault();
+    if (managingProject) return;
+    const name = managedName.value.trim();
+    if (!name) {
+      managementError.textContent = 'Informe um nome para o projeto.';
+      managedName.focus();
+      return;
+    }
+    const duplicate = event.submitter?.value === 'duplicate';
+    const sourceId = managedProjectId;
+    const resultId = duplicate ? crypto.randomUUID() : sourceId;
+    const suffix = ' — cópia';
+    const resultName = duplicate ? name.slice(0, managedName.maxLength - suffix.length) + suffix : name;
+    managingProject = true;
+    for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
+    try {
+      if (!await flushProject()) throw new Error('O projeto atual precisa ser salvo antes de continuar.');
+      const source = await projects('readwrite', store => {
+        const request = store.get(sourceId);
+        request.onsuccess = () => {
+          if (!request.result) return;
+          const updated = {...request.result, id: resultId, name: resultName, updated: Date.now()};
+          if (duplicate) store.add({...updated, versions: []});
+          else store.put(updated);
+        };
+        return request;
+      });
+      if (!source) throw new Error('Este projeto não está mais disponível.');
+      if (!duplicate && projectId === sourceId) projectName.value = resultName;
+      management.close();
+      byId('projectSearch').value = '';
+      byId('projectManagementStatus').textContent = duplicate ? 'Cópia criada.' : 'Nome atualizado.';
+      await listProjects();
+      const active = [...byId('projectList').querySelectorAll('[data-project-manage]')]
+        .find(button => button.dataset.projectManage === resultId);
+      active?.focus();
+    } catch (error) {
+      managementError.textContent = error.message || 'O navegador não conseguiu alterar o projeto.';
+    } finally {
+      managingProject = false;
+      for (const button of managementForm.querySelectorAll('button')) button.disabled = false;
+    }
+  };
+
   const projectSearchKey = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
   const projectDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short'});
   const projectNames = new Intl.Collator('pt-BR', {numeric: true, sensitivity: 'base'});
@@ -345,7 +409,21 @@ const studioProjects = (() => {
       }
       action.append(title, metadata);
       action.onclick = () => openProject(project);
-      list.append(action);
+      if (dashboard) {
+        list.append(action);
+      } else {
+        const card = document.createElement('article');
+        card.className = 'managed-project';
+        const manage = document.createElement('button');
+        manage.type = 'button';
+        manage.className = 'project-manage';
+        manage.textContent = 'Gerenciar';
+        manage.setAttribute('aria-label', 'Gerenciar ' + project.name);
+        manage.dataset.projectManage = project.id;
+        manage.onclick = () => manageProject(project);
+        card.append(action, manage);
+        list.append(card);
+      }
     }
   }
 
