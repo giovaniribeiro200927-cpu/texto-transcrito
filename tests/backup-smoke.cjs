@@ -30,7 +30,7 @@ const path = require('node:path');
       const figure = {id:'7b07d45f-cc99-4dfd-be74-7a154c82702e', uri:png, width:50, align:'center', name:'Imagem da versão'};
       const version = {name:'Projeto de teste', text:'Versão inicial\n' + documentImages.marker(figure.id),
         settings:{pageModel:'a4'}, samples, figures:[figure], updated:1};
-      const project = {...version, id:'project-test', text:'Documento recuperável', figures:[], updated:2, versions:[version], folder:'Estudos', tags:['Revisão'], favorite:true};
+      const project = {...version, id:'project-test', text:'Documento recuperável', figures:[], updated:2, versions:[version], folder:'Estudos', tags:['Revisão'], favorite:true, trashedAt:3};
       const book = {
         id:'book-test', name:'Caderno de teste', cover:'forest', category:'Escola', updated:2,
         divisions:[{id:'division-test', name:'Geral', pages:[{projectId:project.id, favorite:true}]}],
@@ -81,6 +81,7 @@ const path = require('node:path');
     assert.equal(restored.projects[0].folder, 'Estudos');
     assert.deepEqual(restored.projects[0].tags, ['Revisão']);
     assert.equal(restored.projects[0].favorite, true);
+    assert.equal(restored.projects[0].trashedAt, 3);
     assert.ok(restored.projects[0].versions[0].text.startsWith('Versão inicial'));
     assert.equal(restored.projects[0].versions[0].figures[0].name,'Imagem da versão');
     assert.equal(restored.notebooks[0].divisions[0].pages[0].projectId,'project-test');

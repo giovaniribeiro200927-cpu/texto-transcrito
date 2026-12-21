@@ -285,6 +285,48 @@ const studioProjects = (() => {
 
   let projectEntries = [];
   let projectThumbnails;
+  const trashToggle = byId('projectTrashToggle');
+  const showingTrash = () => lastRoute === 'projetos' && trashToggle.getAttribute('aria-pressed') === 'true';
+
+  trashToggle.onclick = () => {
+    const next = !showingTrash();
+    trashToggle.setAttribute('aria-pressed', String(next));
+    renderProjects();
+  };
+
+  async function setProjectTrash(id, trashed) {
+    if (managingProject) return;
+    managingProject = true;
+    for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
+    try {
+      if (!await flushProject()) throw new Error();
+      const source = await projects('readwrite', store => {
+        const read = store.get(id);
+        read.onsuccess = () => {
+          if (!read.result) return;
+          const project = read.result;
+          if (trashed) project.trashedAt = Date.now();
+          else delete project.trashedAt;
+          store.put(project);
+        };
+        return read;
+      });
+      if (!source) throw new Error();
+      if (management.open) management.close();
+      byId('projectManagementStatus').textContent = trashed ? 'Projeto movido para a lixeira.' : 'Projeto restaurado.';
+      await listProjects();
+      trashToggle.focus();
+    } catch {
+      const target = management.open ? managementError : byId('projectManagementStatus');
+      target.textContent = 'Não foi possível alterar a lixeira. Tente novamente.';
+    } finally {
+      managingProject = false;
+      for (const button of managementForm.querySelectorAll('button')) button.disabled = false;
+    }
+  }
+
+  byId('trashManagedProject').onclick = () => void setProjectTrash(managedProjectId, true);
+
   let managedProjectId;
   let managingProject = false;
   const management = byId('projectManagement');
@@ -362,15 +404,19 @@ const studioProjects = (() => {
   function renderProjects() {
     const list = byId('projectList');
     const dashboard = lastRoute === 'studio';
-    const term = dashboard ? '' : projectSearchKey(byId('projectSearch').value.trim());
-    const folder = dashboard ? '' : byId('projectFolderFilter').value;
-    const favoritesOnly = !dashboard && byId('projectFavoritesOnly').checked;
+    const trash = showingTrash();
+    byId('projectTitle').textContent = dashboard ? 'Projetos recentes' : trash ? 'Lixeira de projetos' : 'Meus projetos';
+    byId('projectFilters').hidden = dashboard || trash;
+    const term = dashboard || trash ? '' : projectSearchKey(byId('projectSearch').value.trim());
+    const folder = dashboard || trash ? '' : byId('projectFolderFilter').value;
+    const favoritesOnly = !dashboard && !trash && byId('projectFavoritesOnly').checked;
     const matched = projectEntries.filter(({project, key}) =>
-      (!term || key.includes(term)) && (!folder || project.folder === folder) && (!favoritesOnly || project.favorite));
-    if (!dashboard && byId('projectSort').value === 'name') {
+      Boolean(project.trashedAt) === trash && (!term || key.includes(term)) && (!folder || project.folder === folder) && (!favoritesOnly || project.favorite));
+    if (!dashboard && !trash && byId('projectSort').value === 'name') {
       matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
     }
-    list.dataset.view = dashboard ? 'grid' : byId('projectView').value;
+    if (trash) matched.sort((first, second) => second.project.trashedAt - first.project.trashedAt);
+    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : byId('projectView').value;
     byId('projectResults').textContent = dashboard ? '' : `${matched.length} projeto(s) encontrado(s).`;
     projectThumbnails?.disconnect();
     list.replaceChildren();
@@ -378,9 +424,9 @@ const studioProjects = (() => {
       const empty = document.createElement('div');
       empty.className = 'project-empty';
       const message = document.createElement('p');
-      message.textContent = term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      message.textContent = trash ? 'A lixeira de projetos está vazia.' : term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
       empty.append(message);
-      if (!term && !folder && !favoritesOnly) {
+      if (!trash && !term && !folder && !favoritesOnly) {
         const create = document.createElement('a');
         create.href = '#novo';
         create.textContent = 'Criar meu primeiro documento';
@@ -389,7 +435,7 @@ const studioProjects = (() => {
       list.append(empty);
       return;
     }
-    const recentId = projectEntries[0].project.id;
+    const recentId = projectEntries.find(({project}) => !project.trashedAt)?.project.id;
     const visible = dashboard ? matched.slice(0, 3) : matched;
     const thumbnails = new Map();
     const observer = new IntersectionObserver(entries => {
@@ -403,6 +449,20 @@ const studioProjects = (() => {
     }, {rootMargin: '120px'});
     projectThumbnails = observer;
     for (const {project} of visible) {
+      if (trash) {
+        const row = document.createElement('article');
+        row.className = 'project-trash-row';
+        const title = document.createElement('strong');
+        title.textContent = project.name;
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.textContent = 'Restaurar';
+        restore.setAttribute('aria-label', 'Restaurar ' + project.name);
+        restore.onclick = () => void setProjectTrash(project.id, false);
+        row.append(title, restore);
+        list.append(row);
+        continue;
+      }
       const action = document.createElement('button');
       action.type = 'button';
       action.className = 'project-card';
@@ -584,6 +644,7 @@ const studioProjects = (() => {
     }
     if (!byId('projectPanel').hidden) {
       byId('projectTitle').textContent = route === 'studio' ? 'Projetos recentes' : 'Meus projetos';
+      trashToggle.hidden = route === 'studio';
       byId('allProjects').hidden = route !== 'studio';
       byId('projectFilters').hidden = route === 'studio';
       void listProjects();

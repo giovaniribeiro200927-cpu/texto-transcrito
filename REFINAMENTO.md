@@ -42,4 +42,6 @@ Projetos podem ser renomeados ou duplicados na biblioteca. As alterações leem 
 
 Em Gerenciar, cada projeto pode receber uma pasta, etiquetas e uma marca de favorito. A biblioteca filtra por pasta e favorito e inclui as etiquetas nos resultados de busca. As pastas são nomes atribuídos aos projetos, sem hierarquia. Esses metadados são opcionais nos registros antigos, persistem durante o salvamento automático e acompanham o backup.
 
-Os próximos incrementos incluem lixeira recuperável e refinamento do editor e da biblioteca de modelos.
+A lixeira oculta projetos da biblioteca e dos recentes por meio de uma data gravada no registro. Restaurar usa o mesmo identificador e recupera os vínculos com cadernos. Páginas vinculadas continuam no caderno e nas exportações, mas ficam sinalizadas e indisponíveis para edição enquanto estiverem na lixeira. O backup guarda esse estado. A lixeira não expira automaticamente.
+
+Os próximos incrementos incluem refinamento do editor e da biblioteca de modelos.

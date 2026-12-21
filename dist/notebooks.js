@@ -111,7 +111,7 @@
         }, 'Divisória renomeada.'));
       }, `Renomear divisória ${division.name}`));
       section.append(tools);
-      const projects = [...documents.values()].filter(project => !book.divisions.some(entry =>
+      const projects = [...documents.values()].filter(project => !project.trashedAt && !book.divisions.some(entry =>
         entry.pages.some(page => page.projectId === project.id)));
       if (projects.length) {
         const add = document.createElement('form');
@@ -159,8 +159,10 @@
     const open = makeButton(documentName, () => run(async () => {
       if (!await studioProjects.flushProject()) throw new Error('save');
       const project = await studioTransaction(['projects'], 'readonly', ({projects}) => projects.get(page.projectId));
-      if (!project || !await studioProjects.openProject(project)) throw new Error('open');
+      if (!project || project.trashedAt || !await studioProjects.openProject(project)) throw new Error('open');
     }), `Abrir página ${documentName}`);
+    open.disabled = Boolean(documents.get(page.projectId)?.trashedAt);
+    if (open.disabled) open.textContent += ' · Na lixeira';
     const actions = document.createElement('div');
     actions.className = 'notebook-page-actions';
     const mark = makeButton(page.favorite ? '★' : '☆', () => run(() => changeNotebook(book.id, item => {
@@ -355,7 +357,8 @@
               const project = indexed.get(page.projectId);
               if (!project) throw new Error('missing project');
               const id = newId();
-              projects.add({...project, id, updated: Date.now()});
+              const {trashedAt, ...content} = project;
+              projects.add({...content, id, updated: Date.now()});
               return {...page, projectId: id};
             }),
           }));

@@ -79,12 +79,13 @@
     const projects = input.projects.map(record => {
       const versions = record.versions ?? [];
       requireValid(Array.isArray(versions) && versions.length <= 10);
-      const {folder = '', tags = [], favorite = false} = record;
+      const {folder = '', tags = [], favorite = false, trashedAt} = record;
+      requireValid(trashedAt === undefined || (Number.isSafeInteger(trashedAt) && trashedAt > 0));
       requireValid(typeof folder === 'string' && folder.length <= 60
         && Array.isArray(tags) && tags.every(tag => typeof tag === 'string' && tag.trim())
         && tags.join(',').length <= 180 && typeof favorite === 'boolean');
       return {id: record.id, ...snapshot(record), versions: versions.map(snapshot),
-        ...(folder && {folder}), ...(tags.length && {tags}), ...(favorite && {favorite})};
+        ...(folder && {folder}), ...(tags.length && {tags}), ...(favorite && {favorite}), ...(trashedAt && {trashedAt})};
     });
     const notebooks = input.notebooks.map(book => {
       requireValid(short(book.name, 60) && short(book.category, 40, true) && Number.isFinite(book.updated)
