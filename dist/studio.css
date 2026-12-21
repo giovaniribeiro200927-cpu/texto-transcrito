@@ -519,3 +519,16 @@ button, .button { border-radius: 8px; }
 #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"], [data-editor-mode="documento"]) #step1,
 #workspace[data-editor-mode="digitalizar"] > :not(#scanPanel) { display: none; }
 #workspace[data-editor-mode="digitalizar"] #scanPanel { grid-column: 1 / -1; }
+
+.project-panel-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 16px; }
+.project-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-block-end: 16px; }
+.project-filters label { display: grid; gap: 4px; flex: 1 1 144px; min-width: 0; font-size: .88rem; }
+.project-filters :is(input, select) { width: 100%; min-height: 44px; }
+#projectList { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 176px), 1fr)); gap: 12px; }
+#projectList[data-view="list"] { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.project-card { display: grid; align-content: start; gap: 4px; text-align: start; min-width: 0; min-height: 48px; }
+.project-card-meta { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.project-thumbnail { display: block; height: 96px; overflow: hidden; background: var(--wash); border-radius: 4px; margin-block-end: 4px; }
+.project-thumbnail canvas { display: block; width: 100%; height: auto; margin: 0; }
+.project-empty { grid-column: 1 / -1; }
+.project-empty p { margin-block: 0 4px; }

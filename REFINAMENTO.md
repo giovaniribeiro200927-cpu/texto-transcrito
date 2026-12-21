@@ -31,3 +31,11 @@ Os 11 roteiros existentes passaram no Chromium antes das alterações, incluindo
 3. Fase 4. Construir o Traço Lab sobre a biblioteca atual. Avaliar fontes instaláveis com validação de contornos, métricas e qualidade antes de oferecer exportações.
 
 Esta fase disponibiliza uma caligrafia de exemplo. Uma seleção de estilos adicionais e a medição formal de Web Vitals permanecem pendentes.
+
+## Fase 2 — Dashboard e Meus projetos
+
+O dashboard mantém até três projetos recentes e oferece acesso direto à biblioteca completa. Meus projetos tem busca por título ou conteúdo, com comparação independente de acentos e maiúsculas. É possível ordenar por nome ou última edição e alternar entre grade e lista.
+
+A grade mostra um recorte do manuscrito produzido pelo Canvas, com os ajustes de papel e as amostras disponíveis. As miniaturas são calculadas quando ficam próximas da área visível. Elas usam até 280 caracteres da primeira parte do texto. Imagens anexadas e páginas posteriores não aparecem na miniatura. A lista carrega apenas os metadados visuais. O formato dos projetos armazenados permanece o mesmo.
+
+A próxima entrega desta fase inclui ações de gerenciamento dos projetos e refinamento do editor e da biblioteca de modelos.

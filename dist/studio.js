@@ -279,31 +279,109 @@ const studioProjects = (() => {
     versionStatus.textContent = saved ? 'Versão guardada.' : 'O navegador não conseguiu guardar a versão.';
   };
 
-  async function listProjects() {
+  let projectEntries = [];
+  let projectThumbnails;
+  const projectSearchKey = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+  const projectDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short'});
+  const projectNames = new Intl.Collator('pt-BR', {numeric: true, sensitivity: 'base'});
+
+  function renderProjects() {
     const list = byId('projectList');
+    const dashboard = lastRoute === 'studio';
+    const term = dashboard ? '' : projectSearchKey(byId('projectSearch').value.trim());
+    const matched = projectEntries.filter(({key}) => !term || key.includes(term));
+    if (!dashboard && byId('projectSort').value === 'name') {
+      matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
+    }
+    list.dataset.view = dashboard ? 'grid' : byId('projectView').value;
+    byId('projectResults').textContent = dashboard ? '' : `${matched.length} projeto(s) encontrado(s).`;
+    projectThumbnails?.disconnect();
+    list.replaceChildren();
+    if (!matched.length) {
+      const empty = document.createElement('div');
+      empty.className = 'project-empty';
+      const message = document.createElement('p');
+      message.textContent = term ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      empty.append(message);
+      if (!term) {
+        const create = document.createElement('a');
+        create.href = '#novo';
+        create.textContent = 'Criar meu primeiro documento';
+        empty.append(create);
+      }
+      list.append(empty);
+      return;
+    }
+    const recentId = projectEntries[0].project.id;
+    const visible = dashboard ? matched.slice(0, 3) : matched;
+    const thumbnails = new Map();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const project = thumbnails.get(entry.target);
+        thumbnails.delete(entry.target);
+        void paintProjectThumbnail(entry.target, project);
+      }
+    }, {rootMargin: '120px'});
+    projectThumbnails = observer;
+    for (const {project} of visible) {
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'project-card';
+      const title = document.createElement('strong');
+      title.textContent = (project.id === recentId ? 'Continuar · ' : '') + project.name;
+      const metadata = document.createElement('span');
+      metadata.className = 'project-card-meta';
+      const model = pageModels[project.settings?.pageModel] ?? pageModels.a4;
+      metadata.textContent = model.label + ' · ' + projectDate.format(project.updated);
+      if (list.dataset.view === 'grid') {
+        const thumbnail = document.createElement('span');
+        thumbnail.className = 'project-thumbnail';
+        thumbnail.setAttribute('aria-hidden', 'true');
+        thumbnails.set(thumbnail, project);
+        projectThumbnails.observe(thumbnail);
+        action.append(thumbnail);
+      }
+      action.append(title, metadata);
+      action.onclick = () => openProject(project);
+      list.append(action);
+    }
+  }
+
+  async function paintProjectThumbnail(target, project) {
+    const text = project.text.split('↡', 1)[0].slice(0, 280);
+    const characters = new Set(text.normalize('NFD'));
+    try {
+      const samples = await restoreFont((project.samples ?? []).filter(sample =>
+        characters.has(sample.character) || text.includes(sample.character)));
+      if (!target.isConnected) return;
+      render({target, text, samples: new Map(samples), paperSettings: project.settings ?? {},
+        paperThumbnail: true, maxPages: 1});
+    } catch {
+      target.hidden = true;
+    }
+  }
+
+  for (const id of ['projectSearch', 'projectSort', 'projectView']) {
+    byId(id).addEventListener('input', renderProjects);
+  }
+
+  async function listProjects() {
     const current = ++projectListRequest;
     if (saveTimer) await saveProject();
     await pendingWrite;
     try {
       const entries = await projects('readonly', store => store.getAll());
       if (current !== projectListRequest) return;
-      entries.sort((first, second) => second.updated - first.updated);
-      list.replaceChildren();
-      if (!entries.length) {
-        list.textContent = 'Seus documentos aparecem aqui depois que você nomear um projeto ou começar a escrever.';
-        return;
-      }
-      const recent = lastRoute === 'studio' ? entries.slice(0, 3) : entries;
-      for (const [index, project] of recent.entries()) {
-        const action = document.createElement('button');
-        const date = new Date(project.updated).toLocaleDateString('pt-BR');
-        action.type = 'button';
-        action.textContent = (index === 0 ? 'Continuar · ' : '') + project.name + ' · ' + date;
-        action.onclick = () => openProject(project);
-        list.append(action);
-      }
+      projectEntries = entries.sort((first, second) => second.updated - first.updated)
+        .map(project => ({project, key: projectSearchKey(project.name + '\n' + project.text)}));
+      renderProjects();
     } catch {
-      if (current === projectListRequest) list.textContent = 'O navegador não conseguiu carregar seus projetos.';
+      if (current === projectListRequest) {
+        projectEntries = [];
+        byId('projectList').textContent = 'O navegador não conseguiu carregar seus projetos.';
+      }
     }
   }
 
@@ -402,6 +480,8 @@ const studioProjects = (() => {
     }
     if (!byId('projectPanel').hidden) {
       byId('projectTitle').textContent = route === 'studio' ? 'Projetos recentes' : 'Meus projetos';
+      byId('allProjects').hidden = route !== 'studio';
+      byId('projectFilters').hidden = route === 'studio';
       void listProjects();
     }
     if (!byId('fontOverview').hidden) listFonts();

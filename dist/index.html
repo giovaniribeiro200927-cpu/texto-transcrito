@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=19">
+  <link rel="stylesheet" href="studio.css?v=20">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -42,7 +42,7 @@
   <script src="paper-library.js?v=2" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=15" defer></script>
+  <script src="studio.js?v=16" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=2" defer></script>
@@ -167,7 +167,16 @@
       </div>
     </section>
     <section id="projectPanel" class="studio-panel" aria-labelledby="projectTitle" hidden>
-      <h2 id="projectTitle">Meus projetos</h2>
+      <div class="project-panel-heading">
+        <h2 id="projectTitle">Meus projetos</h2>
+        <a id="allProjects" href="#projetos" hidden>Ver todos</a>
+      </div>
+      <div id="projectFilters" class="project-filters" hidden>
+        <label>Buscar projetos <input type="search" id="projectSearch" placeholder="Nome ou conteúdo"></label>
+        <label>Ordenar por <select id="projectSort"><option value="recent">Última edição</option><option value="name">Nome</option></select></label>
+        <label>Visualização <select id="projectView"><option value="grid">Grade</option><option value="list">Lista</option></select></label>
+      </div>
+      <p class="visually-hidden" id="projectResults" role="status"></p>
       <div id="projectList"></div>
       <p class="note">Os projetos são armazenados neste navegador. O histórico de exportações fica em Histórico.</p>
     </section>
