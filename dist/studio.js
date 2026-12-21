@@ -164,7 +164,11 @@ const studioProjects = (() => {
     const current = generation;
     try {
       const project = {id: projectId, ...projectSnapshot(), versions};
-      const write = pendingWrite.then(() => projects('readwrite', store => store.put(project)));
+      const write = pendingWrite.then(() => projects('readwrite', store => {
+        const existing = store.get(project.id);
+        existing.onsuccess = () => store.put({...existing.result, ...project});
+        return existing;
+      }));
       pendingWrite = write.catch(() => {});
       await write;
       if (current === generation) {
@@ -291,6 +295,9 @@ const studioProjects = (() => {
   function manageProject(project) {
     managedProjectId = project.id;
     managedName.value = project.name;
+    byId('managedProjectFolder').value = project.folder ?? '';
+    byId('managedProjectTags').value = (project.tags ?? []).join(', ');
+    byId('managedProjectFavorite').checked = Boolean(project.favorite);
     managementError.textContent = '';
     management.showModal();
     managedName.select();
@@ -314,6 +321,9 @@ const studioProjects = (() => {
     const resultId = duplicate ? crypto.randomUUID() : sourceId;
     const suffix = ' — cópia';
     const resultName = duplicate ? name.slice(0, managedName.maxLength - suffix.length) + suffix : name;
+    const folder = byId('managedProjectFolder').value.trim();
+    const tags = [...new Set(byId('managedProjectTags').value.split(',').map(tag => tag.trim()).filter(Boolean))];
+    const favorite = byId('managedProjectFavorite').checked;
     managingProject = true;
     for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
     try {
@@ -322,7 +332,7 @@ const studioProjects = (() => {
         const request = store.get(sourceId);
         request.onsuccess = () => {
           if (!request.result) return;
-          const updated = {...request.result, id: resultId, name: resultName, updated: Date.now()};
+          const updated = {...request.result, id: resultId, name: resultName, folder, tags, favorite, updated: Date.now()};
           if (duplicate) store.add({...updated, versions: []});
           else store.put(updated);
         };
@@ -332,7 +342,7 @@ const studioProjects = (() => {
       if (!duplicate && projectId === sourceId) projectName.value = resultName;
       management.close();
       byId('projectSearch').value = '';
-      byId('projectManagementStatus').textContent = duplicate ? 'Cópia criada.' : 'Nome atualizado.';
+      byId('projectManagementStatus').textContent = duplicate ? 'Cópia criada.' : 'Projeto atualizado.';
       await listProjects();
       const active = [...byId('projectList').querySelectorAll('[data-project-manage]')]
         .find(button => button.dataset.projectManage === resultId);
@@ -353,7 +363,10 @@ const studioProjects = (() => {
     const list = byId('projectList');
     const dashboard = lastRoute === 'studio';
     const term = dashboard ? '' : projectSearchKey(byId('projectSearch').value.trim());
-    const matched = projectEntries.filter(({key}) => !term || key.includes(term));
+    const folder = dashboard ? '' : byId('projectFolderFilter').value;
+    const favoritesOnly = !dashboard && byId('projectFavoritesOnly').checked;
+    const matched = projectEntries.filter(({project, key}) =>
+      (!term || key.includes(term)) && (!folder || project.folder === folder) && (!favoritesOnly || project.favorite));
     if (!dashboard && byId('projectSort').value === 'name') {
       matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
     }
@@ -365,9 +378,9 @@ const studioProjects = (() => {
       const empty = document.createElement('div');
       empty.className = 'project-empty';
       const message = document.createElement('p');
-      message.textContent = term ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      message.textContent = term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
       empty.append(message);
-      if (!term) {
+      if (!term && !folder && !favoritesOnly) {
         const create = document.createElement('a');
         create.href = '#novo';
         create.textContent = 'Criar meu primeiro documento';
@@ -408,6 +421,13 @@ const studioProjects = (() => {
         action.append(thumbnail);
       }
       action.append(title, metadata);
+      const organization = [project.favorite && '★ Favorito', project.folder, ...(project.tags ?? [])].filter(Boolean);
+      if (organization.length) {
+        const details = document.createElement('span');
+        details.className = 'project-card-meta';
+        details.textContent = organization.join(' · ');
+        action.append(details);
+      }
       action.onclick = () => openProject(project);
       if (dashboard) {
         list.append(action);
@@ -441,7 +461,7 @@ const studioProjects = (() => {
     }
   }
 
-  for (const id of ['projectSearch', 'projectSort', 'projectView']) {
+  for (const id of ['projectSearch', 'projectSort', 'projectView', 'projectFolderFilter', 'projectFavoritesOnly']) {
     byId(id).addEventListener('input', renderProjects);
   }
 
@@ -453,7 +473,13 @@ const studioProjects = (() => {
       const entries = await projects('readonly', store => store.getAll());
       if (current !== projectListRequest) return;
       projectEntries = entries.sort((first, second) => second.updated - first.updated)
-        .map(project => ({project, key: projectSearchKey(project.name + '\n' + project.text)}));
+        .map(project => ({project, key: projectSearchKey([project.name, project.text, project.folder, ...(project.tags ?? [])].join('\n'))}));
+      const folderFilter = byId('projectFolderFilter');
+      const selectedFolder = folderFilter.value;
+      const folders = [...new Set(entries.map(project => project.folder).filter(Boolean))].sort(projectNames.compare);
+      folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
+      folderFilter.value = folders.includes(selectedFolder) ? selectedFolder : '';
+      byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
       renderProjects();
     } catch {
       if (current === projectListRequest) {

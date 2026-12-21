@@ -540,3 +540,7 @@ button, .button { border-radius: 8px; }
 #projectManagement::backdrop { background: #171d25a6; }
 #projectManagement h2 { margin-block-start: 0; }
 #managedProjectName { display: block; width: 100%; min-height: 44px; margin-block: 6px 12px; }
+
+.project-filters label.project-favorite-filter, .project-favorite-filter { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.project-favorite-filter input, .project-filters .project-favorite-filter input { width: 1rem; height: 1rem; min-height: 0; accent-color: var(--green); }
+#projectManagementForm > input { display: block; width: 100%; min-height: 44px; margin-block: 4px 8px; }

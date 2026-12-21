@@ -40,4 +40,6 @@ A grade mostra um recorte do manuscrito produzido pelo Canvas, com os ajustes de
 
 Projetos podem ser renomeados ou duplicados na biblioteca. As alterações leem e gravam o registro na mesma transação do IndexedDB. A duplicação preserva texto, configurações, amostras e imagens, com um identificador novo e seu próprio histórico a partir da cópia. Renomear preserva os vínculos com cadernos.
 
-Os próximos incrementos incluem organização por favoritos, pastas e etiquetas, lixeira recuperável e refinamento do editor e da biblioteca de modelos.
+Em Gerenciar, cada projeto pode receber uma pasta, etiquetas e uma marca de favorito. A biblioteca filtra por pasta e favorito e inclui as etiquetas nos resultados de busca. As pastas são nomes atribuídos aos projetos, sem hierarquia. Esses metadados são opcionais nos registros antigos, persistem durante o salvamento automático e acompanham o backup.
+
+Os próximos incrementos incluem lixeira recuperável e refinamento do editor e da biblioteca de modelos.
