@@ -120,7 +120,7 @@
     render();
     document.dispatchEvent(new Event('traco:paper-model'));
     if (dialog.open) dialog.close();
-    location.hash = glyphs.size ? '#step2' : '#step1';
+    location.hash = '#step2';
   }
 
   function makeAction(label, handler) {

@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 (async () => {
-  const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+  const types = {'.woff2':'font/woff2','.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
   const server = http.createServer((req, res) => {
     const file = path.basename(new URL(req.url, 'http://localhost').pathname) || 'index.html';
     const ext = path.extname(file);
@@ -27,6 +27,21 @@ const path = require('node:path');
     await page.locator('#demoText').fill('Uma frase nova.');
     await page.waitForFunction(previous => document.querySelector('#demoPaper canvas').toDataURL() !== previous, before);
     assert.equal(await page.locator('#draft').inputValue(), '');
+    await page.locator('#demoPaperStyle').selectOption('grid');
+    await page.locator('#demoInk').selectOption('darkgreen');
+    await page.locator('#openDemoEditor').click();
+    await page.waitForURL('**/#step2');
+    assert.equal(await page.locator('#draft').inputValue(), 'Uma frase nova.');
+    assert.equal(await page.locator('#paper').inputValue(), 'grid');
+    assert.equal(await page.locator('#inkColor').inputValue(), 'darkgreen');
+    assert.equal(await page.evaluate(() => glyphs.size), 0);
+    await page.getByText('Fonte de exemplo · Caveat', {exact:true}).first().waitFor();
+    await page.locator('#studioNav a[href="#novo"]').click();
+    await page.waitForURL('**/#step2');
+    assert.equal(await page.locator('#draft').inputValue(), '');
+    assert.equal(await page.locator('#step1').isVisible(), false);
+    assert.equal(await page.locator('#pages canvas').count(), 1);
+    await page.goto(base);
     await page.locator('#landing .theme-toggle').click();
     await page.reload();
     assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
@@ -264,7 +279,7 @@ const path = require('node:path');
     await paperDialog.getByLabel('Nome do modelo').fill('Papel revisado');
     await paperDialog.getByRole('button',{name:'Salvar modelo'}).click();
     await paperDialog.getByRole('button',{name:'Usar modelo'}).click();
-    await page.waitForURL('**/#step1');
+    await page.waitForURL('**/#step2');
     assert.equal(await page.locator('#rulingSpacing').inputValue(),'8');
     assert.equal(await page.locator('#paperColor').inputValue(),'lightgreen');
     assert.equal(await page.locator('#pageOrientation').inputValue(),'landscape');
@@ -283,9 +298,9 @@ const path = require('node:path');
     await page.locator('#paperModelFile').setInputFiles({name:'invalido.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(invalidModel))});
     await page.getByText('Escolha um arquivo JSON exportado pela biblioteca de papel do Traço.', {exact:true}).waitFor();
     assert.equal(await page.locator('#lobbyOptions a:visible').count(),1);
-    for (const width of [320,393,768,1024,1440,2560]) {
+    for (const width of [320,360,390,768,1024,1440,1920,2560]) {
       await page.setViewportSize({width,height:900});
-      for (const hash of ['inicio','studio','biblioteca','step1','documento']) {
+      for (const hash of ['inicio','studio','biblioteca','step1','step2','personalizar','documento','digitalizar']) {
         await page.goto(base+'/#'+hash);
         await page.waitForFunction(() => document.fonts.status === 'loaded');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), width+' #'+hash);

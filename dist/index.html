@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Traço Studio — Estúdio inteligente de escrita digital</title>
@@ -24,9 +24,9 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=18">
+  <link rel="stylesheet" href="studio.css?v=19">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -37,19 +37,19 @@
   <script src="letter-variation.js?v=1" defer></script>
   <script src="math-layout.js?v=2" defer></script>
   <script src="document-images.js?v=1" defer></script>
-  <script src="app.js?v=36" defer></script>
+  <script src="app.js?v=37" defer></script>
   <script src="calibration.js?v=3" defer></script>
-  <script src="paper-library.js?v=1" defer></script>
+  <script src="paper-library.js?v=2" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=14" defer></script>
+  <script src="studio.js?v=15" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=2" defer></script>
   <script src="document-export.js?v=2" defer></script>
   <script src="studio-backup.js?v=2" defer></script>
   <script src="studio-install.js?v=1" defer></script>
-  <script src="studio-commands.js?v=1" defer></script>
+  <script src="studio-commands.js?v=2" defer></script>
 </head>
 <body>
 
@@ -81,8 +81,13 @@
       <div class="studio-demo" id="demonstracao">
         <div class="demo-top"><h2>Do digital ao manuscrito</h2><span>Fonte de exemplo</span></div>
         <div class="demo-grid">
-          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="6">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
-          <div><p>Prévia manuscrita</p><div id="demoPaper" aria-hidden="true"></div></div>
+          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="3">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
+          <div class="demo-options">
+            <label>Papel <select id="demoPaperStyle"><option value="lined">Pautado</option><option value="plain">Liso</option><option value="grid">Quadriculado</option></select></label>
+            <label>Tinta <select id="demoInk"><option value="navy">Azul escuro</option><option value="black">Preto</option><option value="darkgreen">Verde escuro</option></select></label>
+          </div>
+          <div class="demo-result"><p>Prévia manuscrita</p><div id="demoPaper" aria-hidden="true"></div></div>
+          <button class="primary" type="button" id="openDemoEditor">Abrir texto no editor</button>
         </div>
         <p class="note">Edite o texto para testar a prévia. Suas fotos são processadas no aparelho.</p>
       </div>
@@ -111,7 +116,7 @@
       <a href="privacidade.html">Ler a política de privacidade</a>
     </section>
     <section class="marketing-section faq" id="perguntas"><h2>Perguntas frequentes</h2>
-      <details><summary>Posso testar sem enviar uma foto?</summary><p>Sim. A demonstração aceita seu texto e usa uma fonte de exemplo.</p></details>
+      <details><summary>Posso testar sem enviar uma foto?</summary><p>Sim. Você pode escrever, personalizar e exportar no editor com a fonte de exemplo.</p></details>
       <details><summary>E se uma letra não for reconhecida?</summary><p>Você pode recortar a letra na foto. A prévia usa uma fonte de apoio para caracteres que ainda não têm amostra.</p></details>
       <details><summary>Minhas fontes ficam disponíveis em outro dispositivo?</summary><p>As fontes salvas ficam no navegador atual. Limpar os dados do site pode apagar a biblioteca e o histórico.</p></details>
     </section>
@@ -323,8 +328,8 @@
     <div class="editor-bar" aria-label="Projeto atual">
       <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
       <p id="projectStatus" class="note" role="status"></p>
-      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#cadernos">Cadernos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2" data-requires-handwriting hidden>Escrever</a><a class="button" href="#documento" data-requires-handwriting hidden>Prévia</a></div>
-      <div class="actions editor-tools" data-requires-handwriting hidden>
+      <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#cadernos">Cadernos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2">Escrever</a><a class="button" href="#documento">Prévia</a></div>
+      <div class="actions editor-tools">
         <button type="button" id="undoText" disabled>Desfazer texto</button>
         <button type="button" id="redoText" disabled>Refazer texto</button>
         <button type="button" id="importText">Importar TXT</button>
@@ -339,7 +344,7 @@
         <div id="versionList" class="actions"></div>
         <p class="note" id="versionStatus" role="status"></p>
       </details>
-      <nav class="mobile-editor-nav actions" id="mobileEditorNav" aria-label="Modo do editor" data-requires-handwriting hidden>
+      <nav class="mobile-editor-nav actions" id="mobileEditorNav" aria-label="Modo do editor">
         <a href="#step2" class="button">Escrever</a>
         <a href="#personalizar" class="button">Personalizar</a>
         <a href="#documento" class="button">Visualizar</a>
@@ -542,16 +547,17 @@
     </div>
 
     <!-- Passo 2 -->
-    <div class="step-card" id="step2" data-requires-handwriting hidden>
+    <div class="step-card" id="step2">
       <div class="step-header">
         <div>
           <h2>Editor de texto</h2>
+          <p id="editorHandwriting" class="step-desc"></p>
         </div>
       </div>
       <div class="step-body" id="editorFields">
         <details class="manual-samples" id="replacementPanel" hidden>
           <summary>Substituir texto de uma imagem</summary>
-          <p class="step-desc">Envie a folha que contém o texto e revise a leitura. Para recriar a folha, aplique uma caligrafia no Studio.</p>
+          <p class="step-desc">Envie a folha que contém o texto e revise a leitura. Você pode enviar o texto ao editor com a fonte de exemplo ou uma caligrafia própria.</p>
           <div class="actions">
             <label for="replacementFile" class="button primary">Enviar folha para reescrever</label>
             <input id="replacementFile" class="file" type="file" accept="image/*">
@@ -774,7 +780,7 @@
   </div><!-- /controls -->
 
   <!-- Coluna direita: prévia -->
-  <section class="preview" id="documento" aria-labelledby="preview-title" data-requires-handwriting hidden>
+  <section class="preview" id="documento" aria-labelledby="preview-title">
     <div class="preview-top">
       <div class="preview-title-group">
         <h2 id="preview-title">Prévia do documento</h2>
@@ -805,7 +811,7 @@
       <button type="button" id="fullscreenPreview" aria-pressed="false">Tela cheia</button>
     </div>
     <div class="paper-bed" id="previewPaperBed">
-      <div id="pages" aria-label="Páginas geradas"></div>
+      <div id="pages" role="group" aria-label="Páginas geradas"></div>
     </div>
   </section>
 

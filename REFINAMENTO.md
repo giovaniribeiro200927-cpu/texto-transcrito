@@ -1,0 +1,33 @@
+# Refinamento profissional do Traço Studio
+
+## Auditoria inicial
+
+A referência é o commit `10f1f91`. O site é distribuído diretamente de `dist/`. Não há dependências npm de produção, transpilação ou comando de build. HTML estático e rotas por hash compartilham a interface. O Canvas gera a demonstração, os documentos, as miniaturas de papel e as páginas exportadas. O Web Worker de OCR carrega o runtime ONNX e os modelos de reconhecimento sob demanda e processa a foto no navegador.
+
+| Área | Estado auditado e risco principal |
+| --- | --- |
+| Landing e navegação | Demonstração editável, temas, menu móvel e atalhos de teclado. O fluxo Novo projeto desviava para a captura no primeiro acesso. Modelos e digitalização repetiam o mesmo desvio. |
+| Editor | Autosave, versões, ajustes de papel e escrita, imagens, fórmulas e exportação. O renderer e a interface repetiam o bloqueio por quantidade de glifos. A demonstração ainda rasterizava cada letra por um caminho paralelo. |
+| Caligrafia | Assistente de cinco etapas, correção de perspectiva, reconhecimento, revisão manual, variantes e biblioteca local. A qualidade de leitura varia conforme iluminação, foco e estilo. |
+| Projetos e cadernos | Projetos, figuras, histórico de versões e cadernos persistem no IndexedDB. Os cadernos já têm capas, divisórias, reordenação e exportação. A lista de projetos precisa de organização e miniaturas. |
+| Preferências e backup | Fontes, modelos e preferências no localStorage. Há exportação e restauração JSON e estimativa de armazenamento no navegador. A exclusão dos dados do site remove as cópias locais. |
+| PWA e entrega | Manifesto, service worker com cache do aplicativo, metadados e página de privacidade. O OCR exige conexão para o carregamento do modelo. |
+| Manutenção | Os módulos de exportação, cadernos, matemática e backup já são separados. O arquivo principal ainda combina captura, composição, armazenamento de fontes e eventos da interface. |
+
+Os 11 roteiros existentes passaram no Chromium antes das alterações, incluindo as 12 verificações Axe. A dependência de teste Axe foi instalada em diretório temporário para executar sua suíte. Os scripts de produção passaram na verificação de sintaxe. Essa base cobre fluxos operacionais, mas não verificava a entrada no editor com uma sessão sem glifos.
+
+## Fase 1
+
+- O editor usa Caveat quando o projeto não tem amostras. Documentos com caligrafia própria continuam usando os glifos existentes e a mesma fonte de apoio para lacunas.
+- Caveat acompanha a aplicação em WOFF2, incluindo o subconjunto latino usado para português e o [texto da licença SIL OFL 1.1](dist/caveat-OFL.txt). A fonte é armazenada no cache da PWA.
+- Documentos de exemplo persistem com uma lista vazia de amostras, já aceita pelo armazenamento. A renderização reconhece o mesmo estado ao abrir projetos, folhas do histórico e páginas de caderno. Nenhuma migração de dados é necessária.
+- O Canvas da demonstração usa a mesma fonte e o mesmo renderizador do editor. Papel, tinta e texto são transferidos ao abrir o editor. A visualização compacta usa a própria dimensão de papel para ampliar a escrita na landing.
+- Digitalizar mantém seu painel próprio e envia a revisão ao editor. Aplicar papel e abrir comandos de edição também funciona sem foto.
+
+## Próximos incrementos
+
+1. Fase 2. Padronizar componentes e estados vazios, melhorar a gestão de projetos, revisar a organização do editor e produzir exemplos documentais para a biblioteca.
+2. Fase 3. Medir Lighthouse e Web Vitals em condições reproduzíveis, ampliar a validação de acessibilidade com tecnologia assistiva e cobrir navegadores e aparelhos físicos.
+3. Fase 4. Construir o Traço Lab sobre a biblioteca atual. Avaliar fontes instaláveis com validação de contornos, métricas e qualidade antes de oferecer exportações.
+
+Esta fase disponibiliza uma caligrafia de exemplo. Uma seleção de estilos adicionais e a medição formal de Web Vitals permanecem pendentes.

@@ -80,37 +80,26 @@ const studioProjects = (() => {
   });
 
   const demo = byId('demoText');
-  const demoSamples = new Map();
-  let demoFrame;
+  const demoPaperSettings = () => ({
+    paper: byId('demoPaperStyle').value, inkColor: byId('demoInk').value,
+    size: '28', paperColor: 'cream', lineSpacing: '1.38',
+  });
   function paintDemo() {
-    const text = demo.value;
-    const pen = '600 48px Caveat, "Segoe Print", "Comic Sans MS", cursive';
-    const measurement = canvas(1, 1).getContext('2d');
-    measurement.font = pen;
-    for (const character of text.normalize('NFC')) {
-      if (!character.trim() || demoSamples.has(character)) continue;
-      const metrics = measurement.measureText(character);
-      const left = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft));
-      const right = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight));
-      const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
-      const image = canvas(left + right + 4, baseline + Math.ceil(metrics.actualBoundingBoxDescent) + 2);
-      const context = image.getContext('2d');
-      context.font = pen;
-      context.fillText(character, left + 2, baseline);
-      demoSamples.set(character, {image, baseline});
-    }
-    render({target: byId('demoPaper'), text, samples: demoSamples});
+    render({target: byId('demoPaper'), text: demo.value, samples: new Map(),
+      compact: true, paperSettings: demoPaperSettings()});
   }
+  let demoFrame;
   demo.addEventListener('input', () => {
     cancelAnimationFrame(demoFrame);
     demoFrame = requestAnimationFrame(paintDemo);
   });
+  for (const id of ['demoPaperStyle', 'demoInk']) byId(id).addEventListener('change', paintDemo);
   paintDemo();
-  document.fonts.load('600 48px Caveat').then(fonts => {
-    if (!fonts.length) return;
-    demoSamples.clear();
+  document.fonts.load('600 25px "Caveat Traço"').then(() => {
     paintDemo();
-  }).catch(() => { /* The demo uses the local cursive fallback. */ });
+    if (!glyphs.size && byId('pages').children.length) render();
+  }).catch(() => { /* Canvas uses the system cursive if the font cannot load. */ });
+  byId('openDemoEditor').onclick = () => void startNewProject(demo.value, demoPaperSettings());
 
   const locationPanels = {
     studio: ['dashboard', 'projectPanel', 'fontOverview', 'studioGallery'],
@@ -227,16 +216,7 @@ const studioProjects = (() => {
       if (samples.length) {
         activateGlyphs(samples, false);
       } else {
-        glyphs.clear();
-        byId('keepSamplesOption').hidden = true;
-        byId('keepSamples').checked = false;
-        byId('appendVariants').checked = false;
-        updateAppendVariants();
-        savedFont.onchange();
-        for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
-        byId('glyphPreview').hidden = true;
-        byId('status').hidden = true;
-        byId('replacementPanel').hidden = true;
+        clearActiveHandwriting();
       }
       applySettings(project.settings, true);
       editor.value = project.text;
@@ -245,7 +225,7 @@ const studioProjects = (() => {
       updateCharCount();
       render();
       projectStatus.textContent = 'Salvo neste navegador.';
-      location.hash = glyphs.size ? '#step2' : '#step1';
+      location.hash = '#step2';
       return true;
     } catch {
       byId('projectList').prepend(Object.assign(document.createElement('p'), {textContent: 'Este projeto não pôde ser aberto.'}));
@@ -346,7 +326,7 @@ const studioProjects = (() => {
     if (!list.children.length) list.textContent = 'Crie e salve uma caligrafia para encontrá-la aqui.';
   }
 
-  async function startNewProject() {
+  async function startNewProject(text = '', settings) {
     if (!await flushProject()) return;
     generation++;
     projectId = undefined;
@@ -354,13 +334,18 @@ const studioProjects = (() => {
     refreshVersions();
     versionStatus.textContent = '';
     projectName.value = '';
-    editor.value = '';
+    editor.value = text;
+    if (settings) {
+      clearActiveHandwriting();
+      applySettings(settings, true);
+    }
     documentImages.replace();
     resetTextHistory();
     updateCharCount();
     render();
-    projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
-    location.hash = glyphs.size ? '#step2' : '#step1';
+    if (text.trim()) queueSave();
+    else projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
+    location.hash = '#step2';
   }
 
   const routeTitles = {
@@ -450,9 +435,8 @@ const studioProjects = (() => {
     }
     const replacementParent = route === 'digitalizar' ? byId('scanPanel') : byId('editorFields');
     if (byId('replacementPanel').parentElement !== replacementParent) replacementParent.prepend(byId('replacementPanel'));
-    if (!glyphs.size && route !== 'digitalizar') {
-      byId('replacementPanel').hidden = true;
-    }
+    if (route !== 'digitalizar') byId('replacementPanel').open = false;
+    if (['step2', 'personalizar', 'documento'].includes(route) && !byId('pages').children.length) render();
     if (route === 'novo') {
       void startNewProject();
       return;
@@ -461,7 +445,7 @@ const studioProjects = (() => {
     const destination = ['digitalizar', 'step1', 'step2', 'personalizar', 'documento'].includes(route)
       ? byId(route === 'digitalizar' ? 'scanPanel'
         : route === 'personalizar' ? 'step2'
-        : mobileEditor && route === 'documento' && glyphs.size ? 'mobileEditorNav' : route)
+        : mobileEditor && route === 'documento' ? 'mobileEditorNav' : route)
       : byId('estudio');
     const target = destination.hidden ? byId('step1') : destination;
     target.scrollIntoView();
