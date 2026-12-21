@@ -44,4 +44,6 @@ Em Gerenciar, cada projeto pode receber uma pasta, etiquetas e uma marca de favo
 
 A lixeira oculta projetos da biblioteca e dos recentes por meio de uma data gravada no registro. Restaurar usa o mesmo identificador e recupera os vínculos com cadernos. Páginas vinculadas continuam no caderno e nas exportações, mas ficam sinalizadas e indisponíveis para edição enquanto estiverem na lixeira. O backup guarda esse estado. A lixeira não expira automaticamente.
 
-Os próximos incrementos incluem refinamento do editor e da biblioteca de modelos.
+A biblioteca agora oferece categorias por finalidade, incluindo anotações, planejamento, matemática e cartas e relatórios. O Canvas produz os exemplos dos cartões e da prévia ampliada. Usar modelo preserva o conteúdo atual. Novo documento de exemplo abre um projeto independente com o texto demonstrado e os ajustes do papel, após guardar o projeto anterior.
+
+O próximo incremento aprofunda a organização do editor e seus controles de documento.

@@ -1,11 +1,11 @@
 const prefix = `traco-studio:${self.registration.scope}:`;
-const cacheName = `${prefix}v20`;
+const cacheName = `${prefix}v21`;
 const shell = [
-  'privacidade.html', 'caveat-latin.woff2', 'style.css?v=11', 'studio.css?v=23', 'traco.svg',
+  'privacidade.html', 'caveat-latin.woff2', 'style.css?v=11', 'studio.css?v=24', 'traco.svg',
   'manifest.webmanifest', 'traco-192.png', 'traco-512.png', 'traco-maskable.png',
   'handwriting.js?v=5', 'grid-detection.js?v=1', 'letter-variation.js?v=1',
-  'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=37', 'calibration.js?v=3', 'paper-library.js?v=2',
-  'project-storage.js?v=1', 'editor-controls.js?v=1', 'studio.js?v=19', 'document-image-editor.js?v=1', 'math-editor.js?v=2', 'notebooks.js?v=3',
+  'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=37', 'calibration.js?v=3', 'paper-library.js?v=3',
+  'project-storage.js?v=1', 'editor-controls.js?v=1', 'studio.js?v=20', 'document-image-editor.js?v=1', 'math-editor.js?v=2', 'notebooks.js?v=3',
   'document-export.js?v=2', 'studio-backup.js?v=4', 'studio-install.js?v=1', 'studio-commands.js?v=2',
 ];
 const scope = new URL(self.registration.scope);

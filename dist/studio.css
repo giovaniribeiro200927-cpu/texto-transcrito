@@ -549,3 +549,9 @@ button, .button { border-radius: 8px; }
 #projectTrashToggle[aria-pressed="true"] { background: var(--wash); border-color: var(--green); }
 .project-trash-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .project-trash-row button { min-height: 44px; }
+
+.paper-thumbnail { display: block; overflow: hidden; height: 106px; padding: 8px; }
+.paper-thumbnail canvas { width: 100%; max-height: none; margin: 0 auto; }
+#paperPreviewNote { margin: 0 0 6px; }
+#paperPreviewNote:not([hidden]) + #paperLargePreview { max-height: min(250px, 32dvh); overflow: auto; }
+#paperPreviewNote:not([hidden]) + #paperLargePreview canvas { width: 100%; max-height: none; }

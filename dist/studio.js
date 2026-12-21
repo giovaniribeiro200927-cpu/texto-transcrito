@@ -569,7 +569,7 @@ const studioProjects = (() => {
   }
 
   async function startNewProject(text = '', settings) {
-    if (!await flushProject()) return;
+    if (!await flushProject()) return false;
     generation++;
     projectId = undefined;
     versions = [];
@@ -588,6 +588,7 @@ const studioProjects = (() => {
     if (text.trim()) queueSave();
     else projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
     location.hash = '#step2';
+    return true;
   }
 
   const routeTitles = {
@@ -874,5 +875,5 @@ const studioProjects = (() => {
   window.addEventListener('hashchange', routeStudio);
   refreshVersions();
   routeStudio();
-  return {openProject, projectSnapshot, flushProject};
+  return {openProject, projectSnapshot, flushProject, startNewProject};
 })();

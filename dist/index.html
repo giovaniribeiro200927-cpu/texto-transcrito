@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=23">
+  <link rel="stylesheet" href="studio.css?v=24">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -39,10 +39,10 @@
   <script src="document-images.js?v=1" defer></script>
   <script src="app.js?v=37" defer></script>
   <script src="calibration.js?v=3" defer></script>
-  <script src="paper-library.js?v=2" defer></script>
+  <script src="paper-library.js?v=3" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=19" defer></script>
+  <script src="studio.js?v=20" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=3" defer></script>
@@ -232,6 +232,10 @@
       <div class="lobby-filters" role="group" aria-label="Categorias">
         <button type="button" data-category="all" aria-pressed="true">Tudo</button>
         <button type="button" data-category="paper" aria-pressed="false">Papel e caderno</button>
+        <button type="button" data-category="notes" aria-pressed="false">Anotações</button>
+        <button type="button" data-category="planning" aria-pressed="false">Planejamento</button>
+        <button type="button" data-category="math" aria-pressed="false">Matemática</button>
+        <button type="button" data-category="letters" aria-pressed="false">Cartas e relatórios</button>
         <button type="button" data-category="favorites" aria-pressed="false">Favoritos</button>
         <button type="button" data-category="custom" aria-pressed="false">Personalizados</button>
         <button type="button" data-category="tools" aria-pressed="false">Ferramentas</button>
@@ -869,7 +873,10 @@
     <button type="button" id="closePaperModel">Fechar</button>
   </div>
   <div class="paper-dialog-body">
-    <div id="paperLargePreview" aria-hidden="true"></div>
+    <div>
+      <p id="paperPreviewNote" class="note">Prévia com texto de exemplo</p>
+      <div id="paperLargePreview" aria-hidden="true"></div>
+    </div>
     <div>
       <p id="paperModelDescription"></p>
       <form id="paperModelForm" hidden>
@@ -880,6 +887,7 @@
       </form>
       <div class="actions" id="paperModelOptions">
         <button type="button" class="primary" id="applyPaperModel">Usar modelo</button>
+        <button type="button" id="newProjectFromPaper">Novo documento de exemplo</button>
         <button type="button" id="editPaperModel">Editar</button>
         <button type="button" id="exportPaperModel">Exportar JSON</button>
         <button type="button" id="deletePaperModel">Excluir modelo</button>
