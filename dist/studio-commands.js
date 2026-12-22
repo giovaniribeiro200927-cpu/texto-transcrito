@@ -23,7 +23,6 @@
   ];
   const normalize = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const searchable = commands.map(command => ({command, terms: normalize(command.join(' '))}));
-  const editorRoutes = new Set(['step2', 'personalizar', 'documento']);
   const openPage = (route, action) => {
     dialog.close();
     function activate() {
@@ -47,10 +46,6 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = title;
-      if (editorRoutes.has(route) && !glyphs.size) {
-        button.disabled = true;
-        button.textContent += ' · requer caligrafia ativa';
-      }
       button.onclick = () => openPage(route, action);
       item.append(button);
       results.append(item);
@@ -90,7 +85,7 @@
     if (dialog.open) dialog.close();
     else open();
   });
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) trigger.querySelector('kbd').textContent = '⌘ K';
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) byId('studioCommandShortcut').textContent = '⌘ K';
 
   async function updateStorage() {
     if (location.hash !== '#configuracoes') return;

@@ -29,6 +29,28 @@
     millimeter: 'Papel quadriculado com divisões de 1 mm para gráficos e matemática.',
     planning: 'A4 quadriculada em paisagem para criar planejamentos e calendários.',
   };
+  const examples = {
+    a4: ['letters', 'Olá, Clara!\nEscrevo para contar uma novidade.\nPodemos conversar no sábado?'],
+    college: ['notes', 'Anotações de leitura\nTema: memória e narrativa\nRevisar o capítulo e separar duas citações.'],
+    school: ['notes', 'Resumo da aula\nRevisar a definição e refazer o exemplo.\nAnotar uma pergunta para amanhã.'],
+    grid: ['math', 'Área de um retângulo\nBase = 8 cm, altura = 5 cm\nÁrea = 40 cm²'],
+    dots: ['planning', 'Ideias para a semana\n• Organizar as notas\n• Escolher a prioridade de amanhã'],
+    report: ['letters', 'Relatório de observação\nObjetivo: registrar mudanças ao longo da semana.\nResultado: comparar as anotações.'],
+    millimeter: ['math', 'Escala de um gráfico\nEixo x: 1 cm por minuto\nEixo y: 1 cm por unidade'],
+    planning: ['planning', 'Planejamento semanal\nSegunda: revisar as notas.\nQuarta: preparar o rascunho.\nSexta: concluir o documento.'],
+  };
+  const exampleText = model => examples[model?.id]?.[1] ?? 'Minhas anotações\nUma ideia para desenvolver.\nPróximo passo: escrever um rascunho.';
+  const exampleSettings = settings => ({...settings, size: '34', inkColor: 'navy', letterSpacing: '0', wordSpacing: '1'});
+  const thumbnails = new Map();
+  const thumbnailObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      thumbnailObserver.unobserve(entry.target);
+      const model = thumbnails.get(entry.target);
+      if (model && entry.target.isConnected) paintPaper(entry.target, model.settings, true, exampleText(model));
+    }
+  }, {rootMargin: '120px'});
+
   let library = {models: [], favorites: []};
   let category = 'all';
   let currentModel;
@@ -90,8 +112,9 @@
     controls.set(id, select);
   }
 
-  function paintPaper(target, settings, paperThumbnail = false) {
-    render({target, text: '', samples: new Map(), paperSettings: settings, paperThumbnail});
+  function paintPaper(target, settings, paperThumbnail = false, text = '') {
+    render({target, text, samples: new Map(), paperSettings: text ? exampleSettings(settings) : settings,
+      paperThumbnail, maxPages: 1});
   }
 
   function showEditor(model, edit = false) {
@@ -110,7 +133,8 @@
     nameInput.value = model?.name ?? '';
     const settings = model?.settings ?? snapshotSettings();
     for (const [id, select] of controls) select.value = settings[id];
-    paintPaper(byId('paperLargePreview'), settings);
+    byId('paperPreviewNote').hidden = edit;
+    paintPaper(byId('paperLargePreview'), settings, false, edit ? '' : exampleText(model));
     if (!dialog.open) dialog.showModal();
     if (edit) nameInput.focus();
   }
@@ -120,7 +144,7 @@
     render();
     document.dispatchEvent(new Event('traco:paper-model'));
     if (dialog.open) dialog.close();
-    location.hash = glyphs.size ? '#step2' : '#step1';
+    location.hash = '#step2';
   }
 
   function makeAction(label, handler) {
@@ -135,15 +159,17 @@
     const card = document.createElement('article');
     card.className = 'paper-card';
     card.dataset.item = model.id;
+    card.dataset.topic = examples[model.id]?.[0] ?? '';
     link.className = 'lobby-option';
-    link.href = '#step1';
+    link.href = '#step2';
     link.replaceChildren();
     const title = document.createElement('strong');
     title.textContent = model.name;
     const thumbnail = document.createElement('div');
     thumbnail.className = 'paper-thumbnail';
     thumbnail.setAttribute('aria-hidden', 'true');
-    paintPaper(thumbnail, model.settings, true);
+    thumbnails.set(thumbnail, model);
+    thumbnailObserver.observe(thumbnail);
     link.append(thumbnail, title);
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -191,7 +217,12 @@
   ]) paperCard({id, name, settings: normalizeSettings(settings)});
 
   function refreshCustomCards() {
-    for (const card of grid.querySelectorAll('[data-item^="custom-"]')) card.remove();
+    for (const card of grid.querySelectorAll('[data-item^="custom-"]')) {
+      const thumbnail = card.querySelector('.paper-thumbnail');
+      thumbnailObserver.unobserve(thumbnail);
+      thumbnails.delete(thumbnail);
+      card.remove();
+    }
     for (const model of library.models) paperCard(model);
     filterGallery();
   }
@@ -202,7 +233,7 @@
     for (const item of grid.children) {
       const kind = item.dataset.item?.startsWith('custom-') ? 'custom' : item.dataset.item ? 'paper' : 'tools';
       const featured = category === 'favorites' && library.favorites.includes(item.dataset.item);
-      const allowed = category === 'all' || category === kind || featured || (category === 'paper' && kind === 'custom');
+      const allowed = category === 'all' || category === kind || category === item.dataset.topic || featured || (category === 'paper' && kind === 'custom');
       const indexed = searchKey(item.textContent + (item.dataset.pattern === 'lined' ? ' pauta pautado' : ''));
       item.hidden = !allowed || !terms.every(term => indexed.includes(term));
       if (!item.hidden) matches++;
@@ -226,6 +257,29 @@
   byId('newPaperModel').onclick = () => showEditor(null, true);
   byId('closePaperModel').onclick = () => dialog.close();
   byId('applyPaperModel').onclick = () => applyModel(currentModel);
+  byId('newProjectFromPaper').onclick = async event => {
+    const button = event.currentTarget;
+    const model = currentModel;
+    button.disabled = true;
+    try {
+      if (await studioProjects.startNewProject(exampleText(model), exampleSettings(model.settings))) {
+        if (dialog.open) dialog.close();
+      } else {
+        dialogStatus.textContent = 'Salve o documento atual antes de criar outro.';
+      }
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  document.fonts.load('600 34px "Caveat Traço"').then(() => {
+    for (const [target, model] of thumbnails) {
+      if (target.firstElementChild) paintPaper(target, model.settings, true, exampleText(model));
+    }
+    if (dialog.open && currentModel && form.hidden) {
+      paintPaper(byId('paperLargePreview'), currentModel.settings, false, exampleText(currentModel));
+    }
+  }).catch(() => { /* A prévia usa a fonte cursiva do navegador quando necessário. */ });
   byId('editPaperModel').onclick = () => showEditor(currentModel, true);
   byId('deletePaperModel').onclick = () => {
     if (!window.confirm(`Excluir o modelo “${currentModel.name}” da biblioteca?`)) return;

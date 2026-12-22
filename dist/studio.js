@@ -80,37 +80,32 @@ const studioProjects = (() => {
   });
 
   const demo = byId('demoText');
-  const demoSamples = new Map();
-  let demoFrame;
+  const demoPaperSettings = () => ({
+    paper: byId('demoPaperStyle').value, inkColor: byId('demoInk').value,
+    size: '28', paperColor: 'cream', lineSpacing: '1.38',
+  });
   function paintDemo() {
-    const text = demo.value;
-    const pen = '600 48px Caveat, "Segoe Print", "Comic Sans MS", cursive';
-    const measurement = canvas(1, 1).getContext('2d');
-    measurement.font = pen;
-    for (const character of text.normalize('NFC')) {
-      if (!character.trim() || demoSamples.has(character)) continue;
-      const metrics = measurement.measureText(character);
-      const left = Math.ceil(Math.max(0, metrics.actualBoundingBoxLeft));
-      const right = Math.ceil(Math.max(metrics.width, metrics.actualBoundingBoxRight));
-      const baseline = Math.ceil(metrics.actualBoundingBoxAscent) + 2;
-      const image = canvas(left + right + 4, baseline + Math.ceil(metrics.actualBoundingBoxDescent) + 2);
-      const context = image.getContext('2d');
-      context.font = pen;
-      context.fillText(character, left + 2, baseline);
-      demoSamples.set(character, {image, baseline});
-    }
-    render({target: byId('demoPaper'), text, samples: demoSamples});
+    render({target: byId('demoPaper'), text: demo.value, samples: new Map(),
+      compact: true, paperSettings: demoPaperSettings()});
   }
+  let demoFrame;
   demo.addEventListener('input', () => {
     cancelAnimationFrame(demoFrame);
     demoFrame = requestAnimationFrame(paintDemo);
   });
-  paintDemo();
-  document.fonts.load('600 48px Caveat').then(fonts => {
-    if (!fonts.length) return;
-    demoSamples.clear();
-    paintDemo();
-  }).catch(() => { /* The demo uses the local cursive fallback. */ });
+  for (const id of ['demoPaperStyle', 'demoInk']) byId(id).addEventListener('change', paintDemo);
+  const demoPaper = byId('demoPaper');
+  const demoObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    demoObserver.disconnect();
+    if (!demoPaper.firstElementChild) paintDemo();
+  }, {rootMargin: '120px'});
+  demoObserver.observe(demoPaper);
+  document.fonts.load('600 25px "Caveat Traço"').then(() => {
+    if (demoPaper.firstElementChild) paintDemo();
+    if (!glyphs.size && byId('pages').children.length) render();
+  }).catch(() => { /* Canvas uses the system cursive if the font cannot load. */ });
+  byId('openDemoEditor').onclick = () => void startNewProject(demo.value, demoPaperSettings());
 
   const locationPanels = {
     studio: ['dashboard', 'projectPanel', 'fontOverview', 'studioGallery'],
@@ -146,6 +141,20 @@ const studioProjects = (() => {
     return studioTransaction(['projects'], mode, stores => action(stores.projects));
   }
 
+  function updateProjectRecord(id, update) {
+    return projects('readwrite', store => {
+      const read = store.get(id);
+      read.onsuccess = () => {
+        try {
+          update(store, read.result);
+        } catch {
+          store.transaction.abort();
+        }
+      };
+      return read;
+    });
+  }
+
   async function flushProject() {
     if (saveTimer && !await saveProject()) return false;
     await pendingWrite;
@@ -175,7 +184,8 @@ const studioProjects = (() => {
     const current = generation;
     try {
       const project = {id: projectId, ...projectSnapshot(), versions};
-      const write = pendingWrite.then(() => projects('readwrite', store => store.put(project)));
+      const write = pendingWrite.then(() => updateProjectRecord(project.id,
+        (store, existing) => store.put({...existing, ...project})));
       pendingWrite = write.catch(() => {});
       await write;
       if (current === generation) {
@@ -227,16 +237,7 @@ const studioProjects = (() => {
       if (samples.length) {
         activateGlyphs(samples, false);
       } else {
-        glyphs.clear();
-        byId('keepSamplesOption').hidden = true;
-        byId('keepSamples').checked = false;
-        byId('appendVariants').checked = false;
-        updateAppendVariants();
-        savedFont.onchange();
-        for (const section of document.querySelectorAll('[data-requires-handwriting]')) section.hidden = true;
-        byId('glyphPreview').hidden = true;
-        byId('status').hidden = true;
-        byId('replacementPanel').hidden = true;
+        clearActiveHandwriting();
       }
       applySettings(project.settings, true);
       editor.value = project.text;
@@ -245,7 +246,7 @@ const studioProjects = (() => {
       updateCharCount();
       render();
       projectStatus.textContent = 'Salvo neste navegador.';
-      location.hash = glyphs.size ? '#step2' : '#step1';
+      location.hash = '#step2';
       return true;
     } catch {
       byId('projectList').prepend(Object.assign(document.createElement('p'), {textContent: 'Este projeto não pôde ser aberto.'}));
@@ -299,31 +300,261 @@ const studioProjects = (() => {
     versionStatus.textContent = saved ? 'Versão guardada.' : 'O navegador não conseguiu guardar a versão.';
   };
 
-  async function listProjects() {
+  let projectEntries = [];
+  let projectThumbnails;
+  const trashToggle = byId('projectTrashToggle');
+  const showingTrash = () => lastRoute === 'projetos' && trashToggle.getAttribute('aria-pressed') === 'true';
+
+  trashToggle.onclick = () => {
+    const next = !showingTrash();
+    trashToggle.setAttribute('aria-pressed', String(next));
+    renderProjects();
+  };
+
+  async function setProjectTrash(id, trashed) {
+    if (managingProject) return;
+    managingProject = true;
+    for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
+    try {
+      if (!await flushProject()) throw new Error();
+      const source = await updateProjectRecord(id, (store, existing) => {
+        if (!existing) return;
+        const project = {...existing};
+        if (trashed) project.trashedAt = Date.now();
+        else delete project.trashedAt;
+        store.put(project);
+      });
+      if (!source) throw new Error();
+      if (management.open) management.close();
+      byId('projectManagementStatus').textContent = trashed ? 'Projeto movido para a lixeira.' : 'Projeto restaurado.';
+      await listProjects();
+      trashToggle.focus();
+    } catch {
+      const target = management.open ? managementError : byId('projectManagementStatus');
+      target.textContent = 'Não foi possível alterar a lixeira. Tente novamente.';
+    } finally {
+      managingProject = false;
+      for (const button of managementForm.querySelectorAll('button')) button.disabled = false;
+    }
+  }
+
+  byId('trashManagedProject').onclick = () => void setProjectTrash(managedProjectId, true);
+
+  let managedProjectId;
+  let managingProject = false;
+  const management = byId('projectManagement');
+  const managementForm = byId('projectManagementForm');
+  const managedName = byId('managedProjectName');
+  const managementError = byId('projectManagementError');
+
+  function manageProject(project) {
+    managedProjectId = project.id;
+    managedName.value = project.name;
+    byId('managedProjectFolder').value = project.folder ?? '';
+    byId('managedProjectTags').value = (project.tags ?? []).join(', ');
+    byId('managedProjectFavorite').checked = Boolean(project.favorite);
+    managementError.textContent = '';
+    management.showModal();
+    managedName.select();
+  }
+
+  byId('closeProjectManagement').onclick = () => management.close();
+  management.addEventListener('cancel', event => {
+    if (managingProject) event.preventDefault();
+  });
+  managementForm.onsubmit = async event => {
+    event.preventDefault();
+    if (managingProject) return;
+    const name = managedName.value.trim();
+    if (!name) {
+      managementError.textContent = 'Informe um nome para o projeto.';
+      managedName.focus();
+      return;
+    }
+    const duplicate = event.submitter?.value === 'duplicate';
+    const sourceId = managedProjectId;
+    const resultId = duplicate ? crypto.randomUUID() : sourceId;
+    const suffix = ' — cópia';
+    const resultName = duplicate ? name.slice(0, managedName.maxLength - suffix.length) + suffix : name;
+    const folder = byId('managedProjectFolder').value.trim();
+    const tags = [...new Set(byId('managedProjectTags').value.split(',').map(tag => tag.trim()).filter(Boolean))];
+    const favorite = byId('managedProjectFavorite').checked;
+    managingProject = true;
+    for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
+    try {
+      if (!await flushProject()) throw new Error('O projeto atual precisa ser salvo antes de continuar.');
+      const source = await updateProjectRecord(sourceId, (store, existing) => {
+        if (!existing) return;
+        const updated = {...existing, id: resultId, name: resultName, folder, tags, favorite, updated: Date.now()};
+        if (duplicate) store.add({...updated, versions: []});
+        else store.put(updated);
+      });
+      if (!source) throw new Error('Este projeto não está mais disponível.');
+      if (!duplicate && projectId === sourceId) projectName.value = resultName;
+      management.close();
+      byId('projectSearch').value = '';
+      byId('projectManagementStatus').textContent = duplicate ? 'Cópia criada.' : 'Projeto atualizado.';
+      await listProjects();
+      const active = [...byId('projectList').querySelectorAll('[data-project-manage]')]
+        .find(button => button.dataset.projectManage === resultId);
+      active?.focus();
+    } catch (error) {
+      managementError.textContent = error.message || 'O navegador não conseguiu alterar o projeto.';
+    } finally {
+      managingProject = false;
+      for (const button of managementForm.querySelectorAll('button')) button.disabled = false;
+    }
+  };
+
+  const projectSearchKey = value => value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+  const projectDate = new Intl.DateTimeFormat('pt-BR', {dateStyle: 'short'});
+  const projectNames = new Intl.Collator('pt-BR', {numeric: true, sensitivity: 'base'});
+
+  function renderProjects() {
     const list = byId('projectList');
+    const dashboard = lastRoute === 'studio';
+    const trash = showingTrash();
+    byId('projectTitle').textContent = dashboard ? 'Projetos recentes' : trash ? 'Lixeira de projetos' : 'Meus projetos';
+    byId('projectFilters').hidden = dashboard || trash;
+    const term = dashboard || trash ? '' : projectSearchKey(byId('projectSearch').value.trim());
+    const folder = dashboard || trash ? '' : byId('projectFolderFilter').value;
+    const favoritesOnly = !dashboard && !trash && byId('projectFavoritesOnly').checked;
+    const matched = projectEntries.filter(({project, key}) =>
+      Boolean(project.trashedAt) === trash && (!term || key.includes(term)) && (!folder || project.folder === folder) && (!favoritesOnly || project.favorite));
+    if (!dashboard && !trash && byId('projectSort').value === 'name') {
+      matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
+    }
+    if (trash) matched.sort((first, second) => second.project.trashedAt - first.project.trashedAt);
+    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : byId('projectView').value;
+    byId('projectResults').textContent = dashboard ? '' : `${matched.length} projeto(s) encontrado(s).`;
+    projectThumbnails?.disconnect();
+    list.replaceChildren();
+    if (!matched.length) {
+      const empty = document.createElement('div');
+      empty.className = 'project-empty';
+      const message = document.createElement('p');
+      message.textContent = trash ? 'A lixeira de projetos está vazia.' : term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      empty.append(message);
+      if (!trash && !term && !folder && !favoritesOnly) {
+        const create = document.createElement('a');
+        create.href = '#novo';
+        create.textContent = 'Criar meu primeiro documento';
+        empty.append(create);
+      }
+      list.append(empty);
+      return;
+    }
+    const recentId = projectEntries.find(({project}) => !project.trashedAt)?.project.id;
+    const visible = dashboard ? matched.slice(0, 3) : matched;
+    const thumbnails = new Map();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const project = thumbnails.get(entry.target);
+        thumbnails.delete(entry.target);
+        void paintProjectThumbnail(entry.target, project);
+      }
+    }, {rootMargin: '120px'});
+    projectThumbnails = observer;
+    for (const {project} of visible) {
+      if (trash) {
+        const row = document.createElement('article');
+        row.className = 'project-trash-row';
+        const title = document.createElement('strong');
+        title.textContent = project.name;
+        const restore = document.createElement('button');
+        restore.type = 'button';
+        restore.textContent = 'Restaurar';
+        restore.setAttribute('aria-label', 'Restaurar ' + project.name);
+        restore.onclick = () => void setProjectTrash(project.id, false);
+        row.append(title, restore);
+        list.append(row);
+        continue;
+      }
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'project-card';
+      const title = document.createElement('strong');
+      title.textContent = (project.id === recentId ? 'Continuar · ' : '') + project.name;
+      const metadata = document.createElement('span');
+      metadata.className = 'project-card-meta';
+      const model = pageModels[project.settings?.pageModel] ?? pageModels.a4;
+      metadata.textContent = model.label + ' · ' + projectDate.format(project.updated);
+      if (list.dataset.view === 'grid') {
+        const thumbnail = document.createElement('span');
+        thumbnail.className = 'project-thumbnail';
+        thumbnail.setAttribute('aria-hidden', 'true');
+        thumbnails.set(thumbnail, project);
+        projectThumbnails.observe(thumbnail);
+        action.append(thumbnail);
+      }
+      action.append(title, metadata);
+      const organization = [project.favorite && '★ Favorito', project.folder, ...(project.tags ?? [])].filter(Boolean);
+      if (organization.length) {
+        const details = document.createElement('span');
+        details.className = 'project-card-meta';
+        details.textContent = organization.join(' · ');
+        action.append(details);
+      }
+      action.onclick = () => openProject(project);
+      if (dashboard) {
+        list.append(action);
+      } else {
+        const card = document.createElement('article');
+        card.className = 'managed-project';
+        const manage = document.createElement('button');
+        manage.type = 'button';
+        manage.className = 'project-manage';
+        manage.textContent = 'Gerenciar';
+        manage.setAttribute('aria-label', 'Gerenciar ' + project.name);
+        manage.dataset.projectManage = project.id;
+        manage.onclick = () => manageProject(project);
+        card.append(action, manage);
+        list.append(card);
+      }
+    }
+  }
+
+  async function paintProjectThumbnail(target, project) {
+    const text = project.text.split('↡', 1)[0].slice(0, 280);
+    const characters = new Set(text.normalize('NFD'));
+    try {
+      const samples = await restoreFont((project.samples ?? []).filter(sample =>
+        characters.has(sample.character) || text.includes(sample.character)));
+      if (!target.isConnected) return;
+      render({target, text, samples: new Map(samples), paperSettings: project.settings ?? {},
+        paperThumbnail: true, maxPages: 1});
+    } catch {
+      target.hidden = true;
+    }
+  }
+
+  for (const id of ['projectSearch', 'projectSort', 'projectView', 'projectFolderFilter', 'projectFavoritesOnly']) {
+    byId(id).addEventListener('input', renderProjects);
+  }
+
+  async function listProjects() {
     const current = ++projectListRequest;
     if (saveTimer) await saveProject();
     await pendingWrite;
     try {
       const entries = await projects('readonly', store => store.getAll());
       if (current !== projectListRequest) return;
-      entries.sort((first, second) => second.updated - first.updated);
-      list.replaceChildren();
-      if (!entries.length) {
-        list.textContent = 'Seus documentos aparecem aqui depois que você nomear um projeto ou começar a escrever.';
-        return;
-      }
-      const recent = lastRoute === 'studio' ? entries.slice(0, 3) : entries;
-      for (const [index, project] of recent.entries()) {
-        const action = document.createElement('button');
-        const date = new Date(project.updated).toLocaleDateString('pt-BR');
-        action.type = 'button';
-        action.textContent = (index === 0 ? 'Continuar · ' : '') + project.name + ' · ' + date;
-        action.onclick = () => openProject(project);
-        list.append(action);
-      }
+      projectEntries = entries.sort((first, second) => second.updated - first.updated)
+        .map(project => ({project, key: projectSearchKey([project.name, project.text, project.folder, ...(project.tags ?? [])].join('\n'))}));
+      const folderFilter = byId('projectFolderFilter');
+      const selectedFolder = folderFilter.value;
+      const folders = [...new Set(entries.map(project => project.folder).filter(Boolean))].sort(projectNames.compare);
+      folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
+      folderFilter.value = folders.includes(selectedFolder) ? selectedFolder : '';
+      byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
+      renderProjects();
     } catch {
-      if (current === projectListRequest) list.textContent = 'O navegador não conseguiu carregar seus projetos.';
+      if (current === projectListRequest) {
+        projectEntries = [];
+        byId('projectList').textContent = 'O navegador não conseguiu carregar seus projetos.';
+      }
     }
   }
 
@@ -346,21 +577,27 @@ const studioProjects = (() => {
     if (!list.children.length) list.textContent = 'Crie e salve uma caligrafia para encontrá-la aqui.';
   }
 
-  async function startNewProject() {
-    if (!await flushProject()) return;
+  async function startNewProject(text = '', settings) {
+    if (!await flushProject()) return false;
     generation++;
     projectId = undefined;
     versions = [];
     refreshVersions();
     versionStatus.textContent = '';
     projectName.value = '';
-    editor.value = '';
+    editor.value = text;
+    if (settings) {
+      clearActiveHandwriting();
+      applySettings(settings, true);
+    }
     documentImages.replace();
     resetTextHistory();
     updateCharCount();
     render();
-    projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
-    location.hash = glyphs.size ? '#step2' : '#step1';
+    if (text.trim()) queueSave();
+    else projectStatus.textContent = 'O salvamento começa ao nomear o documento ou escrever.';
+    location.hash = '#step2';
+    return true;
   }
 
   const routeTitles = {
@@ -387,6 +624,28 @@ const studioProjects = (() => {
     destination.focus({preventScroll: true});
   }
 
+  const wideEditor = matchMedia('(min-width: 1280px)');
+  const propertyPanel = byId('editorProperties');
+  const editorSettings = byId('editorSettings');
+  const workspace = byId('workspace');
+  function syncEditorLayout() {
+    const editing = ['step2', 'personalizar', 'documento'].includes(lastRoute);
+    const sidePanel = editing && wideEditor.matches;
+    const destination = sidePanel ? propertyPanel : byId('inlineEditorProperties');
+    if (editorSettings.parentElement !== destination) destination.append(editorSettings);
+    propertyPanel.hidden = !sidePanel;
+    workspace.classList.toggle('editor-workbench', sidePanel);
+    byId('editorExport').hidden = !sidePanel;
+    byId('editorInsertImage').hidden = !sidePanel;
+  }
+
+  wideEditor.addEventListener('change', syncEditorLayout);
+  byId('editorExport').onclick = () => byId('openExportOptions').click();
+  byId('editorInsertImage').onclick = () => {
+    byId('documentImagesPanel').open = true;
+    byId('insertDocumentImage').click();
+  };
+
   function routeStudio() {
     const route = location.hash.slice(1);
     const active = Object.hasOwn(locationPanels, route) ? locationPanels[route] : undefined;
@@ -408,6 +667,7 @@ const studioProjects = (() => {
       if (compact.matches) setMenu(studioMenu, false);
     }
     lastRoute = route;
+    syncEditorLayout();
     if (landing) {
       const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
       if (route && route !== 'inicio') target?.scrollIntoView();
@@ -417,6 +677,9 @@ const studioProjects = (() => {
     }
     if (!byId('projectPanel').hidden) {
       byId('projectTitle').textContent = route === 'studio' ? 'Projetos recentes' : 'Meus projetos';
+      trashToggle.hidden = route === 'studio';
+      byId('allProjects').hidden = route !== 'studio';
+      byId('projectFilters').hidden = route === 'studio';
       void listProjects();
     }
     if (!byId('fontOverview').hidden) listFonts();
@@ -450,9 +713,8 @@ const studioProjects = (() => {
     }
     const replacementParent = route === 'digitalizar' ? byId('scanPanel') : byId('editorFields');
     if (byId('replacementPanel').parentElement !== replacementParent) replacementParent.prepend(byId('replacementPanel'));
-    if (!glyphs.size && route !== 'digitalizar') {
-      byId('replacementPanel').hidden = true;
-    }
+    if (route !== 'digitalizar') byId('replacementPanel').open = false;
+    if (['step2', 'personalizar', 'documento'].includes(route) && !byId('pages').children.length) render();
     if (route === 'novo') {
       void startNewProject();
       return;
@@ -460,8 +722,8 @@ const studioProjects = (() => {
     const mobileEditor = matchMedia('(max-width: 700px)').matches;
     const destination = ['digitalizar', 'step1', 'step2', 'personalizar', 'documento'].includes(route)
       ? byId(route === 'digitalizar' ? 'scanPanel'
-        : route === 'personalizar' ? 'step2'
-        : mobileEditor && route === 'documento' && glyphs.size ? 'mobileEditorNav' : route)
+        : mobileEditor && route !== 'step1' ? 'mobileEditorNav'
+        : route === 'personalizar' ? propertyPanel.hidden ? 'step2' : 'editorProperties' : route)
       : byId('estudio');
     const target = destination.hidden ? byId('step1') : destination;
     target.scrollIntoView();
@@ -645,5 +907,5 @@ const studioProjects = (() => {
   window.addEventListener('hashchange', routeStudio);
   refreshVersions();
   routeStudio();
-  return {openProject, projectSnapshot, flushProject};
+  return {openProject, projectSnapshot, flushProject, startNewProject};
 })();

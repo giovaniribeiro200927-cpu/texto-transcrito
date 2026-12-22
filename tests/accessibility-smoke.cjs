@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 (async () => {
-  const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
+  const types = {'.woff2':'font/woff2','.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.webmanifest':'application/manifest+json'};
   const server = http.createServer((req, res) => {
     const file = path.basename(new URL(req.url, 'http://localhost').pathname) || 'index.html';
     const ext = path.extname(file);
@@ -24,7 +24,7 @@ const path = require('node:path');
     async function audit(name) {
       await page.evaluate(axe.source);
       const violations = await page.evaluate(async () => (await axe.run({
-        runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','best-practice']},
+        runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice']},
       })).violations.map(({id,nodes}) => ({id,nodes:nodes.map(node => ({target:node.target,detail:node.failureSummary}))})));
       if (violations.length) failures.push({name,violations});
     }
@@ -34,6 +34,13 @@ const path = require('node:path');
     await audit('Página inicial escura');
     await page.setViewportSize({width:320,height:850});
     await audit('Página inicial móvel');
+    await page.goto(base+'/#studio');
+    await page.getByRole('button',{name:'Buscar ferramentas'}).click();
+    await audit('Central de comandos');
+    await page.keyboard.press('Escape');
+    await page.goto(base+'/#projetos');
+    await page.getByRole('button',{name:'Lixeira',exact:true}).click();
+    await audit('Lixeira');
     await page.goto(base+'/#biblioteca');
     await page.getByRole('heading',{name:'Biblioteca de modelos',exact:true}).waitFor();
     await audit('Biblioteca');
@@ -64,10 +71,15 @@ const path = require('node:path');
     await page.goto(base+'/#documento');
     await page.getByRole('button',{name:'Mais opções de exportação'}).click();
     await audit('Diálogo de exportação');
+    await page.keyboard.press('Escape');
+    await page.setViewportSize({width:1440,height:1000});
+    await page.goto(base+'/#personalizar');
+    await page.locator('#editorProperties').waitFor({state:'visible'});
+    await audit('Editor em três colunas');
     await page.goto(base+'/privacidade.html');
     await audit('Política de privacidade');
     assert.deepEqual(failures,[]);
-    console.log('OK: 12 verificações de acessibilidade com axe-core.');
+    console.log('OK: 15 verificações de acessibilidade com axe-core.');
   } finally {
     await browser.close();
     server.close();

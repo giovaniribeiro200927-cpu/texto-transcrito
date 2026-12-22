@@ -1093,6 +1093,21 @@ function updateAppendVariants() {
 
 byId('keepSamples').addEventListener('change', updateAppendVariants);
 
+function clearActiveHandwriting() {
+  glyphs.clear();
+  byId('keepSamplesOption').hidden = true;
+  byId('keepSamples').checked = false;
+  byId('appendVariants').checked = false;
+  updateAppendVariants();
+  byId('saveFontForm').hidden = true;
+  byId('glyphPreview').hidden = true;
+  byId('status').hidden = true;
+  byId('step1').classList.remove('step-card--done');
+  byId('badge1').textContent = 'Pendente';
+  byId('badge1').className = 'step-badge step-badge--todo';
+  savedFont.onchange();
+}
+
 function activateGlyphs(extracted, keep = byId('keepSamples').checked, append = false) {
   if (!keep) glyphs.clear();
   extracted.forEach(([ch, glyph]) => {
@@ -1105,7 +1120,6 @@ function activateGlyphs(extracted, keep = byId('keepSamples').checked, append = 
   savedFont.onchange();
   calibrationEvent('finish');
   byId('replacementPanel').hidden = false;
-  document.querySelectorAll('[data-requires-handwriting]').forEach(section => { section.hidden = false; });
 
 
   byId('alignment').hidden = true;
@@ -1426,7 +1440,6 @@ function balanceInkWeight(source, target) {
 }
 
 function render(demo) {
-  if (!demo && !glyphs.size) return;
   const pages = demo?.target ?? byId('pages');
   const samples = demo?.samples ?? glyphs;
   const figures = demo ? demo.figures ?? new Map() : documentImages.active;
@@ -1436,7 +1449,7 @@ function render(demo) {
   const setting = (name, fallback) => previewSettings?.[name] ?? (demo ? fallback : byId(name).value);
   const size = Number(setting('size', '25'));
   const paperStyle = setting('paper', 'lined');
-  const model = demo && !previewSettings ? {width: 90, height: 62, margin: 7}
+  const model = demo?.compact ? {width: 90, height: 62, margin: 7}
     : pageModels[setting('pageModel', 'a4')] ?? pageModels.a4;
   const landscape = setting('pageOrientation', 'portrait') === 'landscape';
   const width = landscape ? model.height : model.width;
@@ -1473,7 +1486,7 @@ function render(demo) {
   const explicitLines = draft.split(/[\n↡]/u).length;
   const manyBreaks = (draft.match(/↡/gu)?.length ?? 0) >= 8;
   const resolution = demo?.exportDpi ? demo.exportDpi / 96 : demo?.paperThumbnail ? .3
-    : previewSettings || explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
+    : demo?.compact ? 2 : previewSettings || explicitLines > 180 || draft.length > 16000 || manyBreaks ? 1 : 2;
   const skippedPageContext = demo?.pageNumbers && canvas(1, 1).getContext('2d');
   let logicalPages = 0;
   let drawPage = true;
@@ -1547,10 +1560,11 @@ function render(demo) {
       ctx = skippedPageContext;
     }
 
-    ctx.font = `italic ${size}px Georgia, serif`;
+    const example = `600 ${size}px "Caveat Traço", cursive`;
+    ctx.font = samples.size ? `italic ${size}px Georgia, serif` : example;
     const xHeight = ctx.measureText('x').actualBoundingBoxAscent || size * .5;
     const fittedSize = Math.max(size * .58, Math.min(size * 1.1, size * typicalAscent / xHeight));
-    ctx.font = `italic ${fittedSize}px Georgia, serif`;
+    if (samples.size) ctx.font = `italic ${fittedSize}px Georgia, serif`;
     ctx.fillStyle = inkCSS;
     y = margin + size;
     x = margin;
@@ -1898,7 +1912,10 @@ function render(demo) {
   selector.value = String(selectedPage);
   byId('pageNavigation').hidden = count < 2;
   showDocumentPage();
-  byId('missing').textContent = missing.size
+  const activeSource = samples.size ? 'Caligrafia própria' : 'Fonte de exemplo · Caveat';
+  byId('editorHandwriting').textContent = activeSource;
+  byId('previewSource').textContent = activeSource;
+  byId('missing').textContent = samples.size && missing.size
     ? `Caracteres completados com a fonte de apoio: ${[...missing].join(' ')}.`
     : '';
 }
@@ -2027,8 +2044,8 @@ byId('useReplacementText').onclick = () => {
   updateCharCount();
   render();
   document.dispatchEvent(new Event('traco:draft'));
-  location.hash = glyphs.size ? '#step2' : '#step1';
-  if (glyphs.size && !draft.closest('[hidden]')) draft.focus();
+  location.hash = '#step2';
+  if (!draft.closest('[hidden]')) draft.focus();
 };
 
 const settingsKey = 'traco.defaults.v1';
@@ -2219,7 +2236,8 @@ async function reopenSheet(sheet) {
     draft.value = sheet.text;
     documentImages.replace(figures);
     updateCharCount();
-    activateGlyphs(samples, false);
+    if (samples.length) activateGlyphs(samples, false);
+    else { clearActiveHandwriting(); render(); }
     location.hash = '#step2';
   } catch {
     historyStatus.textContent = 'Não foi possível reabrir esta folha.';

@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 (async () => {
-  const types = {'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.txt':'text/plain','.xml':'application/xml','.webmanifest':'application/manifest+json'};
+  const types = {'.woff2':'font/woff2','.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.txt':'text/plain','.xml':'application/xml','.webmanifest':'application/manifest+json'};
   const server = http.createServer((req, res) => {
     const file = path.basename(new URL(req.url, 'http://localhost').pathname) || 'index.html';
     const ext = path.extname(file);
