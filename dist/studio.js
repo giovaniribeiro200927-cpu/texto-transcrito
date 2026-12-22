@@ -135,6 +135,20 @@ const studioProjects = (() => {
     return studioTransaction(['projects'], mode, stores => action(stores.projects));
   }
 
+  function updateProjectRecord(id, update) {
+    return projects('readwrite', store => {
+      const read = store.get(id);
+      read.onsuccess = () => {
+        try {
+          update(store, read.result);
+        } catch {
+          store.transaction.abort();
+        }
+      };
+      return read;
+    });
+  }
+
   async function flushProject() {
     if (saveTimer && !await saveProject()) return false;
     await pendingWrite;
@@ -164,11 +178,8 @@ const studioProjects = (() => {
     const current = generation;
     try {
       const project = {id: projectId, ...projectSnapshot(), versions};
-      const write = pendingWrite.then(() => projects('readwrite', store => {
-        const existing = store.get(project.id);
-        existing.onsuccess = () => store.put({...existing.result, ...project});
-        return existing;
-      }));
+      const write = pendingWrite.then(() => updateProjectRecord(project.id,
+        (store, existing) => store.put({...existing, ...project})));
       pendingWrite = write.catch(() => {});
       await write;
       if (current === generation) {
@@ -300,16 +311,12 @@ const studioProjects = (() => {
     for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
     try {
       if (!await flushProject()) throw new Error();
-      const source = await projects('readwrite', store => {
-        const read = store.get(id);
-        read.onsuccess = () => {
-          if (!read.result) return;
-          const project = read.result;
-          if (trashed) project.trashedAt = Date.now();
-          else delete project.trashedAt;
-          store.put(project);
-        };
-        return read;
+      const source = await updateProjectRecord(id, (store, existing) => {
+        if (!existing) return;
+        const project = {...existing};
+        if (trashed) project.trashedAt = Date.now();
+        else delete project.trashedAt;
+        store.put(project);
       });
       if (!source) throw new Error();
       if (management.open) management.close();
@@ -370,15 +377,11 @@ const studioProjects = (() => {
     for (const button of managementForm.querySelectorAll('button')) button.disabled = true;
     try {
       if (!await flushProject()) throw new Error('O projeto atual precisa ser salvo antes de continuar.');
-      const source = await projects('readwrite', store => {
-        const request = store.get(sourceId);
-        request.onsuccess = () => {
-          if (!request.result) return;
-          const updated = {...request.result, id: resultId, name: resultName, folder, tags, favorite, updated: Date.now()};
-          if (duplicate) store.add({...updated, versions: []});
-          else store.put(updated);
-        };
-        return request;
+      const source = await updateProjectRecord(sourceId, (store, existing) => {
+        if (!existing) return;
+        const updated = {...existing, id: resultId, name: resultName, folder, tags, favorite, updated: Date.now()};
+        if (duplicate) store.add({...updated, versions: []});
+        else store.put(updated);
       });
       if (!source) throw new Error('Este projeto não está mais disponível.');
       if (!duplicate && projectId === sourceId) projectName.value = resultName;
@@ -615,6 +618,28 @@ const studioProjects = (() => {
     destination.focus({preventScroll: true});
   }
 
+  const wideEditor = matchMedia('(min-width: 1280px)');
+  const propertyPanel = byId('editorProperties');
+  const editorSettings = byId('editorSettings');
+  const workspace = byId('workspace');
+  function syncEditorLayout() {
+    const editing = ['step2', 'personalizar', 'documento'].includes(lastRoute);
+    const sidePanel = editing && wideEditor.matches;
+    const destination = sidePanel ? propertyPanel : byId('inlineEditorProperties');
+    if (editorSettings.parentElement !== destination) destination.append(editorSettings);
+    propertyPanel.hidden = !sidePanel;
+    workspace.classList.toggle('editor-workbench', sidePanel);
+    byId('editorExport').hidden = !sidePanel;
+    byId('editorInsertImage').hidden = !sidePanel;
+  }
+
+  wideEditor.addEventListener('change', syncEditorLayout);
+  byId('editorExport').onclick = () => byId('openExportOptions').click();
+  byId('editorInsertImage').onclick = () => {
+    byId('documentImagesPanel').open = true;
+    byId('insertDocumentImage').click();
+  };
+
   function routeStudio() {
     const route = location.hash.slice(1);
     const active = Object.hasOwn(locationPanels, route) ? locationPanels[route] : undefined;
@@ -636,6 +661,7 @@ const studioProjects = (() => {
       if (compact.matches) setMenu(studioMenu, false);
     }
     lastRoute = route;
+    syncEditorLayout();
     if (landing) {
       const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
       if (route && route !== 'inicio') target?.scrollIntoView();
@@ -690,8 +716,8 @@ const studioProjects = (() => {
     const mobileEditor = matchMedia('(max-width: 700px)').matches;
     const destination = ['digitalizar', 'step1', 'step2', 'personalizar', 'documento'].includes(route)
       ? byId(route === 'digitalizar' ? 'scanPanel'
-        : route === 'personalizar' ? 'step2'
-        : mobileEditor && route === 'documento' ? 'mobileEditorNav' : route)
+        : mobileEditor && route !== 'step1' ? 'mobileEditorNav'
+        : route === 'personalizar' ? propertyPanel.hidden ? 'step2' : 'editorProperties' : route)
       : byId('estudio');
     const target = destination.hidden ? byId('step1') : destination;
     target.scrollIntoView();

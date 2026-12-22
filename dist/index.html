@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=24">
+  <link rel="stylesheet" href="studio.css?v=25">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -42,7 +42,7 @@
   <script src="paper-library.js?v=3" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=20" defer></script>
+  <script src="studio.js?v=21" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=3" defer></script>
@@ -343,13 +343,17 @@
   <div class="workspace" id="workspace" hidden>
     <section class="studio-panel scan-panel" id="scanPanel" hidden aria-label="Digitalização de texto"><h2>Digitalizar texto</h2></section>
     <div class="editor-bar" aria-label="Projeto atual">
-      <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
-      <p id="projectStatus" class="note" role="status"></p>
+      <div class="editor-document-heading">
+        <label for="projectName">Nome do documento <input id="projectName" maxlength="80" placeholder="Documento sem título"></label>
+        <p id="projectStatus" class="note" role="status"></p>
+      </div>
       <div class="actions"><a class="button" href="#projetos">Meus projetos</a><a class="button" href="#cadernos">Cadernos</a><a class="button" href="#step1">Caligrafia</a><a class="button" href="#step2">Escrever</a><a class="button" href="#documento">Prévia</a></div>
-      <div class="actions editor-tools">
+      <div class="actions editor-tools" role="group" aria-label="Ferramentas de edição">
         <button type="button" id="undoText" disabled>Desfazer texto</button>
         <button type="button" id="redoText" disabled>Refazer texto</button>
         <button type="button" id="importText">Importar TXT</button>
+        <button type="button" id="editorInsertImage" hidden>Inserir imagem</button>
+        <button type="button" class="primary" id="editorExport" hidden>Exportar</button>
         <input id="importTextFile" type="file" accept=".txt,text/plain" hidden>
         <p id="importTextStatus" class="note" role="status"></p>
       </div>
@@ -644,6 +648,7 @@
           </form>
         </details>
         </div>
+        <div id="inlineEditorProperties">
         <div id="editorSettings">
         <h3 class="personalize-title">Personalizar documento</h3>
         <div id="visualEditorControls" hidden></div>
@@ -791,6 +796,7 @@
           <canvas id="settingsPreview" aria-label="Trecho da página manuscrita atual" hidden></canvas>
         </figure>
         </div>
+        </div>
       </div>
     </div>
 
@@ -831,6 +837,7 @@
       <div id="pages" role="group" aria-label="Páginas geradas"></div>
     </div>
   </section>
+  <aside id="editorProperties" aria-label="Propriedades do documento" hidden></aside>
 
   </div>
 </main>

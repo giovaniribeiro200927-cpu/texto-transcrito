@@ -192,7 +192,7 @@ button, .button { border-radius: 8px; }
   #calibrationPrint canvas { width: auto; max-width: 210mm; height: auto; max-height: 296mm; object-fit: contain; }
 }
 #capturePreview { display: block; max-width: 100%; height: auto; border-radius: 6px; }
-.mobile-editor-nav { display: none; }
+.mobile-editor-nav { display: none; scroll-margin-top: var(--header-offset); }
 .editor-tools p:empty { display: none; }
 @media screen and (max-width: 700px) {
   #workspace:is([data-editor-mode="step2"], [data-editor-mode="personalizar"], [data-editor-mode="documento"]) .mobile-editor-nav { display: flex; }
@@ -555,3 +555,45 @@ button, .button { border-radius: 8px; }
 #paperPreviewNote { margin: 0 0 6px; }
 #paperPreviewNote:not([hidden]) + #paperLargePreview { max-height: min(250px, 32dvh); overflow: auto; }
 #paperPreviewNote:not([hidden]) + #paperLargePreview canvas { width: 100%; max-height: none; }
+
+.editor-document-heading { min-width: 0; }
+.editor-document-heading #projectName {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+}
+.editor-bar .actions { gap: 8px; }
+.editor-bar .actions :is(button, a) { min-height: 44px; }
+@media screen and (min-width: 1280px) {
+  #workspace.editor-workbench {
+    grid-template-columns: minmax(220px, .82fr) minmax(300px, 1.6fr) minmax(230px, .86fr);
+    gap: 12px;
+  }
+  .editor-workbench .editor-bar {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) auto;
+    align-items: start;
+    gap: 8px 16px;
+    padding: 12px 16px;
+  }
+  .editor-workbench .editor-bar > .actions:not(.editor-tools):not(.mobile-editor-nav) { grid-column: 1 / -1; }
+  .editor-workbench .editor-tools { grid-area: 1 / 2; justify-content: flex-end; }
+  .editor-workbench #projectVersions { grid-column: 1 / -1; }
+  #editorProperties {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    scroll-margin-top: var(--header-offset);
+  }
+  #editorProperties .settings { grid-template-columns: minmax(0, 1fr); }
+  #editorProperties .settings-preview-card { display: none; }
+  .editor-workbench #draft { min-height: 255px; }
+}
+@media print {
+  #editorProperties { display: none !important; }
+}

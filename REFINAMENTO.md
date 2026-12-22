@@ -46,4 +46,6 @@ A lixeira oculta projetos da biblioteca e dos recentes por meio de uma data grav
 
 A biblioteca agora oferece categorias por finalidade, incluindo anotações, planejamento, matemática e cartas e relatórios. O Canvas produz os exemplos dos cartões e da prévia ampliada. Usar modelo preserva o conteúdo atual. Novo documento de exemplo abre um projeto independente com o texto demonstrado e os ajustes do papel, após guardar o projeto anterior.
 
-O próximo incremento aprofunda a organização do editor e seus controles de documento.
+O editor finaliza o acabamento desta fase. Em telas a partir de 1.280 px, a barra superior reúne nome, salvamento, edição, importação, imagem e exportação. Texto, prévia e propriedades ficam lado a lado, com a maior coluna reservada à prévia. As telas menores continuam com os modos Escrever, Personalizar e Visualizar, usando os mesmos controles. A impressão exibe o documento, e o salvamento trata falhas de escrita do IndexedDB sem substituir o conteúdo em edição.
+
+O alinhamento de parágrafos permanece pendente. O menu de propriedades reaproveita os controles existentes de escrita, tinta, papel, orientação e margens. A aplicação continua distribuída diretamente de dist/.
