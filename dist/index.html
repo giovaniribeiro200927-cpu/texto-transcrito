@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Traço Studio — Estúdio inteligente de escrita digital</title>
@@ -22,11 +22,8 @@
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"WebApplication","name":"Traço Studio","url":"https://trancrtext.healthlife.app.br/","applicationCategory":"ProductivityApplication","operatingSystem":"Navegador web","inLanguage":"pt-BR","description":"Digitalize sua caligrafia e crie documentos manuscritos personalizados.","image":"https://trancrtext.healthlife.app.br/compartilhar.jpg"}
   </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&amp;display=swap">
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=25">
+  <link rel="stylesheet" href="studio.css?v=26">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -39,17 +36,17 @@
   <script src="document-images.js?v=1" defer></script>
   <script src="app.js?v=37" defer></script>
   <script src="calibration.js?v=3" defer></script>
-  <script src="paper-library.js?v=3" defer></script>
+  <script src="paper-library.js?v=4" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=21" defer></script>
+  <script src="studio.js?v=22" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=3" defer></script>
   <script src="document-export.js?v=2" defer></script>
   <script src="studio-backup.js?v=4" defer></script>
   <script src="studio-install.js?v=1" defer></script>
-  <script src="studio-commands.js?v=2" defer></script>
+  <script src="studio-commands.js?v=3" defer></script>
 </head>
 <body>
 
@@ -127,7 +124,7 @@
   <header class="studio-bar">
     <a class="wordmark" href="#inicio">traço<span>.</span> <small>Studio</small></a>
     <div class="studio-bar-actions">
-      <button type="button" id="openStudioCommands" class="studio-icon-button" aria-label="Buscar ferramentas" aria-haspopup="dialog" aria-controls="studioCommands" aria-keyshortcuts="Control+k Meta+k"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg><span>Buscar ferramentas</span><kbd>Ctrl K</kbd></button>
+      <div class="studio-command-trigger"><button type="button" id="openStudioCommands" class="studio-icon-button" aria-label="Buscar ferramentas" aria-haspopup="dialog" aria-controls="studioCommands" aria-keyshortcuts="Control+k Meta+k"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg><span>Buscar ferramentas</span></button><kbd id="studioCommandShortcut" aria-hidden="true">Ctrl K</kbd></div>
       <a class="button studio-icon-button" href="#configuracoes" aria-label="Configurações do Studio" title="Configurações"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 5v4m8 1v4m-6 1v4"/></svg></a>
       <button type="button" class="theme-toggle studio-icon-button" aria-label="Tema escuro" title="Tema escuro" aria-pressed="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/></svg></button>
       <button type="button" class="menu-toggle studio-icon-button" data-menu="studioNav" aria-label="Menu do Studio" title="Menu do Studio" aria-controls="studioNav" aria-expanded="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>

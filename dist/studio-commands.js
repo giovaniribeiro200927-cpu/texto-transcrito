@@ -85,7 +85,7 @@
     if (dialog.open) dialog.close();
     else open();
   });
-  if (/Mac|iPhone|iPad/.test(navigator.platform)) trigger.querySelector('kbd').textContent = '⌘ K';
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) byId('studioCommandShortcut').textContent = '⌘ K';
 
   async function updateStorage() {
     if (location.hash !== '#configuracoes') return;

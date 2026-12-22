@@ -49,3 +49,28 @@ A biblioteca agora oferece categorias por finalidade, incluindo anotações, pla
 O editor finaliza o acabamento desta fase. Em telas a partir de 1.280 px, a barra superior reúne nome, salvamento, edição, importação, imagem e exportação. Texto, prévia e propriedades ficam lado a lado, com a maior coluna reservada à prévia. As telas menores continuam com os modos Escrever, Personalizar e Visualizar, usando os mesmos controles. A impressão exibe o documento, e o salvamento trata falhas de escrita do IndexedDB sem substituir o conteúdo em edição.
 
 O alinhamento de parágrafos permanece pendente. O menu de propriedades reaproveita os controles existentes de escrita, tinta, papel, orientação e margens. A aplicação continua distribuída diretamente de dist/.
+
+## Fase 3 — Qualidade e confiabilidade
+
+A página inicial usa o Inter em WOFF2 local, com licença SIL OFL 1.1. O cache da PWA inclui a fonte. As miniaturas da biblioteca são desenhadas quando se aproximam da área visível, e a demonstração reserva seu espaço antes de desenhar. A abertura inicial da landing não desenha os cartões de modelos do Studio.
+
+O atalho da central de comandos é informado ao leitor de tela por `aria-keyshortcuts`. O indicador visual do atalho fica ao lado do botão, de modo que o rótulo falado corresponda ao texto do controle.
+
+### Medição de laboratório
+
+O Lighthouse 13.9.1 executou medições em Chromium headless, com perfil móvel e limitação simulada padrão. Servidores HTTP locais entregaram os builds estáticos. A referência foi o commit `d51a58c`. Os números representam a navegação para a landing em laboratório.
+
+| Métrica | Referência | Fase 3 |
+| --- | ---: | ---: |
+| Desempenho Lighthouse | 93/100 | 97–100/100 |
+| Largest Contentful Paint | 2,62 s | 1,51–1,52 s |
+| Cumulative Layout Shift | 0,00013 | 0–0,00013 |
+| Total Blocking Time | 0 ms | 0–180 ms |
+
+O INP de campo requer uso real e permanece sem medição. Os resultados sobre o domínio de produção dependem da hospedagem e das condições de acesso.
+
+### Validação
+
+Os testes Axe incluem a central de comandos, a lixeira e o editor em três colunas, com as regras WCAG 2.2 AA disponíveis na ferramenta. A suíte de Studio verifica que abrir a landing não desenha as miniaturas da biblioteca. As verificações automatizadas não substituem leitores de tela em aparelhos físicos.
+
+Os 11 roteiros passaram em Chromium, incluindo 15 auditorias Axe. O roteiro de falhas de armazenamento, recuperação, exportação e CSP passou em WebKit. O Firefox headless falhou ao iniciar no ambiente Cloud, com erro de compositor. A execução em Firefox e leitores de tela e câmeras em aparelhos físicos permanecem pendentes.

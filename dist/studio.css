@@ -1,3 +1,10 @@
+@font-face {
+  font-family: Inter;
+  src: url("inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   --text: #20282a;
   --muted: #515d60;
@@ -69,7 +76,7 @@ button, .button { border-radius: 8px; }
 .demo-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; font-size: .85rem; font-weight: 600; }
 .demo-grid p { margin: 0 0 6px; }
 #demoText { display: block; margin-top: 6px; min-height: 80px; background: var(--background); font-weight: 400; }
-#demoPaper { max-height: 340px; overflow: auto; border-radius: 6px; background: #fffefa; }
+#demoPaper { aspect-ratio: 90 / 62; max-height: 340px; overflow: auto; border-radius: 6px; background: #fffefa; }
 #demoPaper .page { margin: 0; border: 0; box-shadow: none; }
 .studio-demo .note { margin: 12px 0 0; }
 .marketing-section {
@@ -454,7 +461,8 @@ button, .button { border-radius: 8px; }
 .hero h1 em { font-style: italic; }
 .hero-copy { border-block-start: 1px solid var(--border); padding-block-start: 20px; }
 #openStudioCommands { display: inline-flex; align-items: center; gap: 8px; inline-size: auto; }
-#openStudioCommands kbd { border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; white-space: nowrap; }
+.studio-command-trigger { display: flex; align-items: center; gap: 4px; }
+#studioCommandShortcut { border: 1px solid var(--border); border-radius: 4px; padding: 2px 5px; white-space: nowrap; }
 #studioCommands {
   width: min(540px, calc(100% - 24px));
   max-height: min(720px, calc(100dvh - 32px));
@@ -482,7 +490,8 @@ button, .button { border-radius: 8px; }
 #studioCommandResults button:enabled:is(:hover,:focus-visible) { background: var(--wash); border-color: var(--field-border); }
 #studioCommandResults button:disabled { color: var(--muted); }
 @media (max-width: 700px) {
-  #openStudioCommands span, #openStudioCommands kbd { display: none; }
+  #openStudioCommands span, .studio-command-trigger { display: flex; align-items: center; gap: 4px; }
+#studioCommandShortcut { display: none; }
   #openStudioCommands { inline-size: 44px; justify-content: center; }
   .studio-bar-actions { gap: 2px; }
 }

@@ -94,9 +94,15 @@ const studioProjects = (() => {
     demoFrame = requestAnimationFrame(paintDemo);
   });
   for (const id of ['demoPaperStyle', 'demoInk']) byId(id).addEventListener('change', paintDemo);
-  paintDemo();
+  const demoPaper = byId('demoPaper');
+  const demoObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    demoObserver.disconnect();
+    if (!demoPaper.firstElementChild) paintDemo();
+  }, {rootMargin: '120px'});
+  demoObserver.observe(demoPaper);
   document.fonts.load('600 25px "Caveat Traço"').then(() => {
-    paintDemo();
+    if (demoPaper.firstElementChild) paintDemo();
     if (!glyphs.size && byId('pages').children.length) render();
   }).catch(() => { /* Canvas uses the system cursive if the font cannot load. */ });
   byId('openDemoEditor').onclick = () => void startNewProject(demo.value, demoPaperSettings());

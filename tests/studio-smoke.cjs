@@ -23,6 +23,7 @@ const path = require('node:path');
     await page.route('https://fonts.googleapis.com/**', route => route.fulfill({contentType:'text/css', body:''}));
     await page.goto(base);
     await page.getByRole('heading',{name:'O futuro da escrita tem a sua letra.'}).waitFor();
+    assert.equal(await page.locator('#lobbyOptions .paper-thumbnail canvas').count(), 0);
     const before = await page.locator('#demoPaper canvas').first().evaluate(canvas => canvas.toDataURL());
     await page.locator('#demoText').fill('Uma frase nova.');
     await page.waitForFunction(previous => document.querySelector('#demoPaper canvas').toDataURL() !== previous, before);

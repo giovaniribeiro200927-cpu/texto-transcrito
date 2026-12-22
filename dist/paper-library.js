@@ -42,6 +42,14 @@
   const exampleText = model => examples[model?.id]?.[1] ?? 'Minhas anotações\nUma ideia para desenvolver.\nPróximo passo: escrever um rascunho.';
   const exampleSettings = settings => ({...settings, size: '34', inkColor: 'navy', letterSpacing: '0', wordSpacing: '1'});
   const thumbnails = new Map();
+  const thumbnailObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      thumbnailObserver.unobserve(entry.target);
+      const model = thumbnails.get(entry.target);
+      if (model && entry.target.isConnected) paintPaper(entry.target, model.settings, true, exampleText(model));
+    }
+  }, {rootMargin: '120px'});
 
   let library = {models: [], favorites: []};
   let category = 'all';
@@ -161,7 +169,7 @@
     thumbnail.className = 'paper-thumbnail';
     thumbnail.setAttribute('aria-hidden', 'true');
     thumbnails.set(thumbnail, model);
-    paintPaper(thumbnail, model.settings, true, exampleText(model));
+    thumbnailObserver.observe(thumbnail);
     link.append(thumbnail, title);
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -210,7 +218,9 @@
 
   function refreshCustomCards() {
     for (const card of grid.querySelectorAll('[data-item^="custom-"]')) {
-      thumbnails.delete(card.querySelector('.paper-thumbnail'));
+      const thumbnail = card.querySelector('.paper-thumbnail');
+      thumbnailObserver.unobserve(thumbnail);
+      thumbnails.delete(thumbnail);
       card.remove();
     }
     for (const model of library.models) paperCard(model);
@@ -263,7 +273,9 @@
   };
 
   document.fonts.load('600 34px "Caveat Traço"').then(() => {
-    for (const [target, model] of thumbnails) paintPaper(target, model.settings, true, exampleText(model));
+    for (const [target, model] of thumbnails) {
+      if (target.firstElementChild) paintPaper(target, model.settings, true, exampleText(model));
+    }
     if (dialog.open && currentModel && form.hidden) {
       paintPaper(byId('paperLargePreview'), currentModel.settings, false, exampleText(currentModel));
     }
