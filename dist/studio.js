@@ -1,3 +1,5 @@
+const projectFolderCatalogKey = 'traco.project-folders.v1';
+
 const studioProjects = (() => {
   const root = document.documentElement;
   const themeButtons = document.querySelectorAll('.theme-toggle');
@@ -307,6 +309,62 @@ const studioProjects = (() => {
 
   let projectEntries = [];
   let projectThumbnails;
+  let projectView = 'grid';
+  const folderDialog = byId('projectFolderDialog');
+  const folderName = byId('projectFolderName');
+  const folderError = byId('projectFolderError');
+
+  function readProjectFolders() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(projectFolderCatalogKey) ?? '[]');
+      return Array.isArray(saved) ? saved.filter(name => typeof name === 'string' && name.trim() && name.length <= 60) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  byId('newProjectFolder').onclick = () => {
+    byId('projectFolderForm').reset();
+    folderError.textContent = '';
+    folderDialog.showModal();
+    folderName.focus();
+  };
+  byId('closeProjectFolder').onclick = () => folderDialog.close();
+  byId('projectFolderForm').onsubmit = event => {
+    event.preventDefault();
+    const name = folderName.value.trim().normalize('NFC');
+    if (!name) {
+      folderError.textContent = 'Informe um nome para a pasta.';
+      return;
+    }
+    if ([...byId('projectFolderFilter').options].some(option => searchKey(option.value) === searchKey(name))) {
+      folderError.textContent = 'Já existe uma pasta com esse nome.';
+      return;
+    }
+    const folders = readProjectFolders();
+    try {
+      localStorage.setItem(projectFolderCatalogKey, JSON.stringify([...folders, name]));
+    } catch {
+      folderError.textContent = 'O navegador não conseguiu guardar a pasta.';
+      return;
+    }
+    updateProjectFolders();
+    byId('projectFolderFilter').value = name;
+    byId('projectSearch').value = '';
+    byId('projectFavoritesOnly').checked = false;
+    byId('projectManagementStatus').textContent = 'Pasta criada.';
+    folderDialog.close();
+    renderProjects();
+  };
+  byId('projectView').addEventListener('click', event => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    projectView = button.dataset.view;
+    for (const option of byId('projectView').children) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+    renderProjects();
+  });
   const trashToggle = byId('projectTrashToggle');
   const showingTrash = () => lastRoute === 'projetos' && trashToggle.getAttribute('aria-pressed') === 'true';
 
@@ -421,6 +479,7 @@ const studioProjects = (() => {
     const trash = showingTrash();
     byId('projectTitle').textContent = dashboard ? 'Projetos recentes' : trash ? 'Lixeira de projetos' : 'Meus projetos';
     byId('projectFilters').hidden = dashboard || trash;
+    byId('newProjectFolder').hidden = dashboard || trash;
     const term = dashboard || trash ? '' : projectSearchKey(byId('projectSearch').value.trim());
     const folder = dashboard || trash ? '' : byId('projectFolderFilter').value;
     const favoritesOnly = !dashboard && !trash && byId('projectFavoritesOnly').checked;
@@ -430,7 +489,7 @@ const studioProjects = (() => {
       matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
     }
     if (trash) matched.sort((first, second) => second.project.trashedAt - first.project.trashedAt);
-    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : byId('projectView').value;
+    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : projectView;
     byId('projectResults').textContent = dashboard ? '' : `${matched.length} projeto(s) encontrado(s).`;
     projectThumbnails?.disconnect();
     list.replaceChildren();
@@ -438,7 +497,10 @@ const studioProjects = (() => {
       const empty = document.createElement('div');
       empty.className = 'project-empty';
       const message = document.createElement('p');
-      message.textContent = trash ? 'A lixeira de projetos está vazia.' : term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      if (trash) message.textContent = 'A lixeira de projetos está vazia.';
+      else if (term || favoritesOnly) message.textContent = 'Nenhum projeto corresponde à busca.';
+      else if (folder) message.textContent = 'Esta pasta está vazia. Para mover um projeto, escolha a pasta em Gerenciar.';
+      else message.textContent = 'Crie um documento para começar sua biblioteca.';
       empty.append(message);
       if (!trash && !term && !folder && !favoritesOnly) {
         const create = document.createElement('a');
@@ -511,7 +573,8 @@ const studioProjects = (() => {
         const manage = document.createElement('button');
         manage.type = 'button';
         manage.className = 'project-manage';
-        manage.textContent = 'Gerenciar';
+        manage.textContent = '⋯';
+        manage.title = 'Gerenciar projeto';
         manage.setAttribute('aria-label', 'Gerenciar ' + project.name);
         manage.dataset.projectManage = project.id;
         manage.onclick = () => manageProject(project);
@@ -535,8 +598,18 @@ const studioProjects = (() => {
     }
   }
 
-  for (const id of ['projectSearch', 'projectSort', 'projectView', 'projectFolderFilter', 'projectFavoritesOnly']) {
+  for (const id of ['projectSearch', 'projectSort', 'projectFolderFilter', 'projectFavoritesOnly']) {
     byId(id).addEventListener('input', renderProjects);
+  }
+
+  function updateProjectFolders() {
+    const folderFilter = byId('projectFolderFilter');
+    const selected = folderFilter.value;
+    const assigned = projectEntries.map(({project}) => project.folder).filter(Boolean);
+    const folders = [...new Set([...readProjectFolders(), ...assigned])].sort(projectNames.compare);
+    folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
+    folderFilter.value = folders.includes(selected) ? selected : '';
+    byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
   }
 
   async function listProjects() {
@@ -548,12 +621,7 @@ const studioProjects = (() => {
       if (current !== projectListRequest) return;
       projectEntries = entries.sort((first, second) => second.updated - first.updated)
         .map(project => ({project, key: projectSearchKey([project.name, project.text, project.folder, ...(project.tags ?? [])].join('\n'))}));
-      const folderFilter = byId('projectFolderFilter');
-      const selectedFolder = folderFilter.value;
-      const folders = [...new Set(entries.map(project => project.folder).filter(Boolean))].sort(projectNames.compare);
-      folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
-      folderFilter.value = folders.includes(selectedFolder) ? selectedFolder : '';
-      byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
+      updateProjectFolders();
       renderProjects();
     } catch {
       if (current === projectListRequest) {

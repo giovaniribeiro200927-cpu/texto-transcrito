@@ -650,3 +650,22 @@ button, .button { border-radius: 8px; }
 .editor-font-picker { display: grid; gap: 6px; margin-block-end: 16px; }
 .editor-font-picker :is(select, button) { min-height: 44px; }
 .editor-font-picker p:empty { display: none; }
+
+.project-heading-actions, .project-view-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.project-heading-actions button { min-height: 44px; }
+.project-view-picker button { display: grid; place-items: center; width: 44px; height: 44px; padding: 8px; }
+.project-view-picker button[aria-pressed="true"] { background: var(--wash); border-color: var(--green); }
+#projectList[data-view="grid"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); }
+#projectList .project-card { width: 100%; overflow-wrap: anywhere; }
+.project-thumbnail { height: auto; aspect-ratio: 16 / 9; }
+.project-thumbnail canvas { aspect-ratio: auto; }
+.managed-project { position: relative; }
+#projectList[data-view="list"] .project-card { padding-inline-end: 60px; }
+#projectList[data-view="grid"] .project-manage { inset-block: 8px auto; }
+#projectList .project-manage { position: absolute; inset-inline-end: 6px; inset-block-end: 5px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 1.35rem; line-height: 1; background: var(--surface); }
+#projectFolderDialog { width: min(420px, calc(100% - 24px)); color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius); padding: 20px; }
+#projectFolderDialog::backdrop { background: #171d25a6; }
+#projectFolderDialog h2 { margin-block-start: 0; }
+#projectFolderName { display: block; width: 100%; min-height: 44px; margin-block: 6px 12px; }
+#projectFolderError:empty { display: none; }
+.quick-actions a { min-height: 84px; }

@@ -120,7 +120,9 @@
     requireValid(Array.isArray(paper.favorites) && paper.favorites.length <= 2000 && paper.favorites.every(validId));
     const theme = input.theme;
     requireValid(theme == null || theme === 'light' || theme === 'dark');
-    return {projects, notebooks, fonts, paper, defaults: validateSettings(input.defaults), theme};
+    const projectFolders = input.projectFolders ?? [];
+    requireValid(Array.isArray(projectFolders) && projectFolders.every(name => short(name, 60)));
+    return {projects, notebooks, fonts, paper, defaults: validateSettings(input.defaults), theme, projectFolders};
   }
 
   function localData() {
@@ -129,6 +131,7 @@
       paper: read(paperKey, {models: [], favorites: []}),
       defaults: read(settingsKey, {}),
       theme: localStorage.getItem(themeKey),
+      projectFolders: read(projectFolderCatalogKey, []),
     };
   }
 
@@ -187,6 +190,8 @@
       [paperKey, JSON.stringify({models: models.result, favorites})],
       [settingsKey, JSON.stringify({...data.defaults, ...local.defaults})],
     ];
+    const projectFolders = [...new Set([...local.projectFolders, ...data.projectFolders])];
+    if (projectFolders.length) changes.push([projectFolderCatalogKey, JSON.stringify(projectFolders)]);
     if (!local.theme && data.theme) changes.push([themeKey, data.theme]);
     const written = [];
     try {

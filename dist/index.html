@@ -23,7 +23,7 @@
     {"@context":"https://schema.org","@type":"WebApplication","name":"Traço Studio","url":"https://trancrtext.healthlife.app.br/","applicationCategory":"ProductivityApplication","operatingSystem":"Navegador web","inLanguage":"pt-BR","description":"Digitalize sua caligrafia e crie documentos manuscritos personalizados.","image":"https://trancrtext.healthlife.app.br/compartilhar.jpg"}
   </script>
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=28">
+  <link rel="stylesheet" href="studio.css?v=29">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -39,12 +39,12 @@
   <script src="paper-library.js?v=5" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=23" defer></script>
+  <script src="studio.js?v=24" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=3" defer></script>
   <script src="document-export.js?v=2" defer></script>
-  <script src="studio-backup.js?v=4" defer></script>
+  <script src="studio-backup.js?v=5" defer></script>
   <script src="studio-install.js?v=1" defer></script>
   <script src="studio-commands.js?v=4" defer></script>
 </head>
@@ -165,15 +165,21 @@
     <section id="projectPanel" class="studio-panel" aria-labelledby="projectTitle" hidden>
       <div class="project-panel-heading">
         <h2 id="projectTitle">Meus projetos</h2>
+        <div class="project-heading-actions">
+        <button type="button" id="newProjectFolder" hidden>Nova pasta</button>
         <button type="button" id="projectTrashToggle" aria-pressed="false" hidden>Lixeira</button>
         <a id="allProjects" href="#projetos" hidden>Ver todos</a>
+        </div>
       </div>
       <div id="projectFilters" class="project-filters" hidden>
         <label>Buscar projetos <input type="search" id="projectSearch" placeholder="Nome ou conteúdo"></label>
         <label>Ordenar por <select id="projectSort"><option value="recent">Última edição</option><option value="name">Nome</option></select></label>
         <label>Pasta <select id="projectFolderFilter"><option value="">Todas as pastas</option></select></label>
         <label class="project-favorite-filter"><input type="checkbox" id="projectFavoritesOnly"> Só favoritos</label>
-        <label>Visualização <select id="projectView"><option value="grid">Grade</option><option value="list">Lista</option></select></label>
+        <div id="projectView" class="project-view-picker" role="group" aria-label="Visualização dos projetos">
+          <button type="button" data-view="grid" aria-label="Visualizar em grade" title="Grade" aria-pressed="true"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+          <button type="button" data-view="list" aria-label="Visualizar em lista" title="Lista" aria-pressed="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+        </div>
       </div>
       <p class="visually-hidden" id="projectResults" role="status"></p>
       <p class="note" id="projectManagementStatus" role="status"></p>
@@ -851,6 +857,18 @@
 </main>
 
 </div>
+<dialog id="projectFolderDialog" aria-labelledby="projectFolderTitle">
+  <form id="projectFolderForm">
+    <h2 id="projectFolderTitle">Nova pasta</h2>
+    <label for="projectFolderName">Nome da pasta</label>
+    <input id="projectFolderName" required maxlength="60" autocomplete="off">
+    <p id="projectFolderError" class="note" role="status"></p>
+    <div class="actions">
+      <button type="submit" class="primary">Criar pasta</button>
+      <button type="button" id="closeProjectFolder">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="projectManagement" aria-labelledby="projectManagementTitle">
   <form id="projectManagementForm">
     <h2 id="projectManagementTitle">Gerenciar projeto</h2>
