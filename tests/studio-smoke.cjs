@@ -335,6 +335,29 @@ const path = require('node:path');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), width+' #'+hash);
       }
     }
+    for (const width of [320, 360, 390, 576, 700, 719, 720, 768, 1024]) {
+      await page.setViewportSize({width,height:640});
+      await page.goto(base+'/#studio');
+      const searchTool = page.getByRole('button', {name:'Buscar ferramentas', exact:true});
+      const searchLabelVisible = await searchTool.locator('span').isVisible();
+      assert.equal(searchLabelVisible, width >= 720, 'Rótulo da busca a ' + width);
+      assert.equal(await page.locator('#studioBottomNav').isVisible(), width < 720);
+      assert.ok(await page.locator('.studio-bar').evaluate(header => header.scrollWidth <= header.clientWidth), width);
+      if (width < 720) {
+        const size = await searchTool.boundingBox();
+        assert.ok(size.width >= 44 && size.height >= 44, 'Área de toque a ' + width);
+        await searchTool.click();
+        const dialogBounds = await commands.boundingBox();
+        assert.ok(dialogBounds.x >= 0 && dialogBounds.x + dialogBounds.width <= width);
+        assert.ok(dialogBounds.y >= 0 && dialogBounds.y + dialogBounds.height <= 640);
+        assert.equal(await query.evaluate(input => document.activeElement === input), true);
+        await query.fill('papel');
+        await commands.getByRole('button',{name:'Explorar modelos'}).waitFor();
+        await page.keyboard.press('Escape');
+        await commands.waitFor({state:'hidden'});
+        assert.equal(await searchTool.evaluate(button => document.activeElement === button), true);
+      }
+    }
     await page.setViewportSize({width:393,height:850});
     await page.goto(base+'/#inicio');
     await page.getByRole('button',{name:'Menu',exact:true}).click();
