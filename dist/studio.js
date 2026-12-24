@@ -607,9 +607,9 @@ const studioProjects = (() => {
     const selected = folderFilter.value;
     const assigned = projectEntries.map(({project}) => project.folder).filter(Boolean);
     const folders = [...new Set([...readProjectFolders(), ...assigned])].sort(projectNames.compare);
-    folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
+    folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder, folder)));
     folderFilter.value = folders.includes(selected) ? selected : '';
-    byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
+    byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder, folder)));
   }
 
   async function listProjects() {
