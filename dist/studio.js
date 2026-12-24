@@ -1,3 +1,5 @@
+const projectFolderCatalogKey = 'traco.project-folders.v1';
+
 const studioProjects = (() => {
   const root = document.documentElement;
   const themeButtons = document.querySelectorAll('.theme-toggle');
@@ -37,6 +39,7 @@ const studioProjects = (() => {
   }
   const compact = matchMedia('(max-width: 719px)');
   const studioMenu = document.querySelector('[data-menu="studioNav"]');
+  for (const link of byId('studioNav').querySelectorAll('a')) link.title = link.textContent.trim();
   function syncMenu() { setMenu(studioMenu, !compact.matches); }
   compact.addEventListener('change', syncMenu);
   syncMenu();
@@ -48,6 +51,10 @@ const studioProjects = (() => {
   }
 
   for (const button of menus) button.onclick = () => {
+    if (button === studioMenu && byId('studioLayout').matches('.wide-editing[data-menu="expanded"]:not(.editor-full-menu)')) {
+      byId('studioLayout').classList.add('editor-full-menu');
+      return;
+    }
     const expanded = button.getAttribute('aria-expanded') !== 'true';
     setMenu(button, expanded);
     if (button === studioMenu && compact.matches) {
@@ -302,6 +309,62 @@ const studioProjects = (() => {
 
   let projectEntries = [];
   let projectThumbnails;
+  let projectView = 'grid';
+  const folderDialog = byId('projectFolderDialog');
+  const folderName = byId('projectFolderName');
+  const folderError = byId('projectFolderError');
+
+  function readProjectFolders() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(projectFolderCatalogKey) ?? '[]');
+      return Array.isArray(saved) ? saved.filter(name => typeof name === 'string' && name.trim() && name.length <= 60) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  byId('newProjectFolder').onclick = () => {
+    byId('projectFolderForm').reset();
+    folderError.textContent = '';
+    folderDialog.showModal();
+    folderName.focus();
+  };
+  byId('closeProjectFolder').onclick = () => folderDialog.close();
+  byId('projectFolderForm').onsubmit = event => {
+    event.preventDefault();
+    const name = folderName.value.trim().normalize('NFC');
+    if (!name) {
+      folderError.textContent = 'Informe um nome para a pasta.';
+      return;
+    }
+    if ([...byId('projectFolderFilter').options].some(option => searchKey(option.value) === searchKey(name))) {
+      folderError.textContent = 'Já existe uma pasta com esse nome.';
+      return;
+    }
+    const folders = readProjectFolders();
+    try {
+      localStorage.setItem(projectFolderCatalogKey, JSON.stringify([...folders, name]));
+    } catch {
+      folderError.textContent = 'O navegador não conseguiu guardar a pasta.';
+      return;
+    }
+    updateProjectFolders();
+    byId('projectFolderFilter').value = name;
+    byId('projectSearch').value = '';
+    byId('projectFavoritesOnly').checked = false;
+    byId('projectManagementStatus').textContent = 'Pasta criada.';
+    folderDialog.close();
+    renderProjects();
+  };
+  byId('projectView').addEventListener('click', event => {
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    projectView = button.dataset.view;
+    for (const option of byId('projectView').children) {
+      option.setAttribute('aria-pressed', String(option === button));
+    }
+    renderProjects();
+  });
   const trashToggle = byId('projectTrashToggle');
   const showingTrash = () => lastRoute === 'projetos' && trashToggle.getAttribute('aria-pressed') === 'true';
 
@@ -416,6 +479,7 @@ const studioProjects = (() => {
     const trash = showingTrash();
     byId('projectTitle').textContent = dashboard ? 'Projetos recentes' : trash ? 'Lixeira de projetos' : 'Meus projetos';
     byId('projectFilters').hidden = dashboard || trash;
+    byId('newProjectFolder').hidden = dashboard || trash;
     const term = dashboard || trash ? '' : projectSearchKey(byId('projectSearch').value.trim());
     const folder = dashboard || trash ? '' : byId('projectFolderFilter').value;
     const favoritesOnly = !dashboard && !trash && byId('projectFavoritesOnly').checked;
@@ -425,7 +489,7 @@ const studioProjects = (() => {
       matched.sort((first, second) => projectNames.compare(first.project.name, second.project.name));
     }
     if (trash) matched.sort((first, second) => second.project.trashedAt - first.project.trashedAt);
-    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : byId('projectView').value;
+    list.dataset.view = trash ? 'list' : dashboard ? 'grid' : projectView;
     byId('projectResults').textContent = dashboard ? '' : `${matched.length} projeto(s) encontrado(s).`;
     projectThumbnails?.disconnect();
     list.replaceChildren();
@@ -433,7 +497,10 @@ const studioProjects = (() => {
       const empty = document.createElement('div');
       empty.className = 'project-empty';
       const message = document.createElement('p');
-      message.textContent = trash ? 'A lixeira de projetos está vazia.' : term || folder || favoritesOnly ? 'Nenhum projeto corresponde à busca.' : 'Crie um documento para começar sua biblioteca.';
+      if (trash) message.textContent = 'A lixeira de projetos está vazia.';
+      else if (term || favoritesOnly) message.textContent = 'Nenhum projeto corresponde à busca.';
+      else if (folder) message.textContent = 'Esta pasta está vazia. Para mover um projeto, escolha a pasta em Gerenciar.';
+      else message.textContent = 'Crie um documento para começar sua biblioteca.';
       empty.append(message);
       if (!trash && !term && !folder && !favoritesOnly) {
         const create = document.createElement('a');
@@ -506,7 +573,8 @@ const studioProjects = (() => {
         const manage = document.createElement('button');
         manage.type = 'button';
         manage.className = 'project-manage';
-        manage.textContent = 'Gerenciar';
+        manage.textContent = '⋯';
+        manage.title = 'Gerenciar projeto';
         manage.setAttribute('aria-label', 'Gerenciar ' + project.name);
         manage.dataset.projectManage = project.id;
         manage.onclick = () => manageProject(project);
@@ -530,8 +598,18 @@ const studioProjects = (() => {
     }
   }
 
-  for (const id of ['projectSearch', 'projectSort', 'projectView', 'projectFolderFilter', 'projectFavoritesOnly']) {
+  for (const id of ['projectSearch', 'projectSort', 'projectFolderFilter', 'projectFavoritesOnly']) {
     byId(id).addEventListener('input', renderProjects);
+  }
+
+  function updateProjectFolders() {
+    const folderFilter = byId('projectFolderFilter');
+    const selected = folderFilter.value;
+    const assigned = projectEntries.map(({project}) => project.folder).filter(Boolean);
+    const folders = [...new Set([...readProjectFolders(), ...assigned])].sort(projectNames.compare);
+    folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder, folder)));
+    folderFilter.value = folders.includes(selected) ? selected : '';
+    byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder, folder)));
   }
 
   async function listProjects() {
@@ -543,12 +621,7 @@ const studioProjects = (() => {
       if (current !== projectListRequest) return;
       projectEntries = entries.sort((first, second) => second.updated - first.updated)
         .map(project => ({project, key: projectSearchKey([project.name, project.text, project.folder, ...(project.tags ?? [])].join('\n'))}));
-      const folderFilter = byId('projectFolderFilter');
-      const selectedFolder = folderFilter.value;
-      const folders = [...new Set(entries.map(project => project.folder).filter(Boolean))].sort(projectNames.compare);
-      folderFilter.replaceChildren(new Option('Todas as pastas', ''), ...folders.map(folder => new Option(folder)));
-      folderFilter.value = folders.includes(selectedFolder) ? selectedFolder : '';
-      byId('projectFolderSuggestions').replaceChildren(...folders.map(folder => new Option(folder)));
+      updateProjectFolders();
       renderProjects();
     } catch {
       if (current === projectListRequest) {
@@ -628,6 +701,54 @@ const studioProjects = (() => {
   const propertyPanel = byId('editorProperties');
   const editorSettings = byId('editorSettings');
   const workspace = byId('workspace');
+  const editorFontChoice = byId('editorFontChoice');
+  const editorFontStatus = byId('editorFontStatus');
+
+  function refreshEditorFonts() {
+    const previous = editorFontChoice.value;
+    editorFontChoice.replaceChildren(new Option('Fonte de exemplo · Caveat', 'example'));
+    for (const {name} of savedFonts()) editorFontChoice.add(new Option(name, `saved:${name}`));
+    if ([...editorFontChoice.options].some(option => option.value === previous)) editorFontChoice.value = previous;
+  }
+
+  byId('applyEditorFont').onclick = async event => {
+    const button = event.currentTarget;
+    if (editorFontChoice.value === 'example') {
+      if (glyphs.size && !window.confirm('Trocar a caligrafia deste documento pela fonte de exemplo?')) return;
+      clearActiveHandwriting();
+      render();
+      document.dispatchEvent(new Event('traco:glyphs'));
+      editorFontStatus.textContent = 'Fonte de exemplo aplicada.';
+      return;
+    }
+    const name = editorFontChoice.value.slice('saved:'.length);
+    showSavedFonts(name);
+    if (savedFont.value !== name) {
+      refreshEditorFonts();
+      editorFontStatus.textContent = 'Essa caligrafia não está mais salva.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      await loadFont.onclick();
+      editorFontStatus.textContent = fontStatus.textContent;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const exportOptions = byId('openExportOptions');
+  const fullEditorSlots = {
+    export: byId('editorExportSlot'),
+    preview: byId('previewExportSlot'),
+  };
+  for (const [id, token] of [['editorTextWidth', '--editor-text-width'], ['editorPropertiesWidth', '--editor-properties-width']]) {
+    byId(id).addEventListener('input', event => {
+      const percent = Number(event.target.value);
+      workspace.style.setProperty(token, `${percent / 100}fr`);
+    });
+  }
+
   function syncEditorLayout() {
     const editing = ['step2', 'personalizar', 'documento'].includes(lastRoute);
     const sidePanel = editing && wideEditor.matches;
@@ -635,12 +756,18 @@ const studioProjects = (() => {
     if (editorSettings.parentElement !== destination) destination.append(editorSettings);
     propertyPanel.hidden = !sidePanel;
     workspace.classList.toggle('editor-workbench', sidePanel);
-    byId('editorExport').hidden = !sidePanel;
+    byId('studioLayout').classList.toggle('wide-editing', sidePanel);
+    const exportSlot = sidePanel ? fullEditorSlots.export : fullEditorSlots.preview;
+    if (exportOptions.parentElement !== exportSlot) {
+      exportSlot.append(exportOptions);
+      exportOptions.textContent = sidePanel ? 'Exportar' : 'Mais opções de exportação';
+      exportOptions.classList.toggle('primary', sidePanel);
+    }
+    fullEditorSlots.export.hidden = !sidePanel;
     byId('editorInsertImage').hidden = !sidePanel;
   }
 
   wideEditor.addEventListener('change', syncEditorLayout);
-  byId('editorExport').onclick = () => byId('openExportOptions').click();
   byId('editorInsertImage').onclick = () => {
     byId('documentImagesPanel').open = true;
     byId('insertDocumentImage').click();
@@ -666,8 +793,10 @@ const studioProjects = (() => {
       setMenu(document.querySelector('[data-menu="marketingNav"]'), false);
       if (compact.matches) setMenu(studioMenu, false);
     }
+    if (!['step2', 'personalizar', 'documento'].includes(route)) byId('studioLayout').classList.remove('editor-full-menu');
     lastRoute = route;
     syncEditorLayout();
+    if (['step2', 'personalizar', 'documento'].includes(route)) refreshEditorFonts();
     if (landing) {
       const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
       if (route && route !== 'inicio') target?.scrollIntoView();

@@ -30,7 +30,7 @@ const path = require('node:path');
     await page.locator('.editor-bar a[href="#step2"]:visible').click();
     await page.locator('#projectName').fill('Atividade científica');
     await page.locator('#draft').fill('A primeira↡A segunda↡A terceira↡A quarta');
-    await page.getByRole('button',{name:'Mais opções de exportação'}).click();
+    await page.getByRole('button',{name:'Exportar',exact:true}).click();
     const dialog = page.getByRole('dialog');
     await page.locator('#exportPages').fill('8');
     const submit = page.locator('#submitExport');

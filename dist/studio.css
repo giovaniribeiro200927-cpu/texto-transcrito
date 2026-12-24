@@ -611,3 +611,61 @@ button, .button { border-radius: 8px; }
 @media print {
   #editorProperties { display: none !important; }
 }
+
+.marketing-theme { display: inline-grid; place-items: center; }
+.hero { align-items: start; }
+.hero-copy { margin-block-start: 16px; }
+.studio-demo { padding: clamp(14px, 2vw, 22px); }
+#demoText { min-height: 70px; }
+#demoPaper { aspect-ratio: 2 / 1; max-height: 224px; }
+#modelos .paper-thumbnail { width: 100%; height: 108px; border-radius: 5px; }
+#modelos .paper-thumbnail::before { display: none; }
+.editor-panel-sizing { margin-block-end: 12px; }
+.editor-panel-sizing label { display: grid; gap: 4px; margin: 6px 0; }
+.editor-panel-sizing input { width: 100%; }
+@media screen and (min-width: 1280px) {
+  #studioLayout.wide-editing[data-menu="expanded"]:not(.editor-full-menu) { grid-template-columns: 62px minmax(0, 1fr); }
+  .wide-editing:not(.editor-full-menu) #studioNav { padding-inline: 8px; }
+  .wide-editing:not(.editor-full-menu) #studioNav a { justify-content: center; padding-inline: 0; }
+  .wide-editing:not(.editor-full-menu) #studioNav a span {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #workspace.editor-workbench {
+    grid-template-columns: minmax(220px, var(--editor-text-width, 1fr)) minmax(300px, 1.85fr) minmax(230px, var(--editor-properties-width, 1fr));
+  }
+  .editor-workbench .editor-bar { position: sticky; top: 66px; z-index: 3; padding: 8px 12px; }
+  .editor-workbench .editor-bar > .actions:not(.editor-tools):not(.mobile-editor-nav) { grid-column: 1; margin: 0; }
+  .editor-workbench .editor-bar > .actions:not(.editor-tools):not(.mobile-editor-nav) :is(a[href="#projetos"], a[href="#cadernos"], a[href="#step2"], a[href="#documento"]) { display: none; }
+  .editor-workbench .editor-tools { align-self: start; margin: 0; }
+  .editor-workbench #projectVersions { grid-column: 2; justify-self: end; }
+  .editor-workbench > :is(.controls, #documento, #editorProperties) { max-height: max(380px, calc(100dvh - 205px)); overflow: auto; }
+  .editor-workbench #documento:is(:fullscreen, .focused-preview) { max-height: none; }
+}
+
+.editor-font-picker { display: grid; gap: 6px; margin-block-end: 16px; }
+.editor-font-picker :is(select, button) { min-height: 44px; }
+.editor-font-picker p:empty { display: none; }
+
+.project-heading-actions, .project-view-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.project-heading-actions button { min-height: 44px; }
+.project-view-picker button { display: grid; place-items: center; width: 44px; height: 44px; padding: 8px; }
+.project-view-picker button[aria-pressed="true"] { background: var(--wash); border-color: var(--green); }
+#projectList[data-view="grid"] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); }
+#projectList .project-card { width: 100%; overflow-wrap: anywhere; }
+.project-thumbnail { height: auto; aspect-ratio: 16 / 9; }
+.project-thumbnail canvas { aspect-ratio: auto; }
+.managed-project { position: relative; }
+#projectList[data-view="list"] .project-card { padding-inline-end: 60px; }
+#projectList[data-view="grid"] .project-manage { inset-block: 8px auto; }
+#projectList .project-manage { position: absolute; inset-inline-end: 6px; inset-block-end: 5px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; font-size: 1.35rem; line-height: 1; background: var(--surface); }
+#projectFolderDialog { width: min(420px, calc(100% - 24px)); color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: var(--radius); padding: 20px; }
+#projectFolderDialog::backdrop { background: #171d25a6; }
+#projectFolderDialog h2 { margin-block-start: 0; }
+#projectFolderName { display: block; width: 100%; min-height: 44px; margin-block: 6px 12px; }
+#projectFolderError:empty { display: none; }
+.quick-actions a { min-height: 84px; }

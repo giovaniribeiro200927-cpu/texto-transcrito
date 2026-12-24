@@ -23,7 +23,7 @@
     {"@context":"https://schema.org","@type":"WebApplication","name":"Traço Studio","url":"https://trancrtext.healthlife.app.br/","applicationCategory":"ProductivityApplication","operatingSystem":"Navegador web","inLanguage":"pt-BR","description":"Digitalize sua caligrafia e crie documentos manuscritos personalizados.","image":"https://trancrtext.healthlife.app.br/compartilhar.jpg"}
   </script>
   <link rel="stylesheet" href="style.css?v=11">
-  <link rel="stylesheet" href="studio.css?v=27">
+  <link rel="stylesheet" href="studio.css?v=29">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#254da0">
   <link rel="apple-touch-icon" href="traco-192.png">
@@ -36,15 +36,15 @@
   <script src="document-images.js?v=1" defer></script>
   <script src="app.js?v=37" defer></script>
   <script src="calibration.js?v=3" defer></script>
-  <script src="paper-library.js?v=4" defer></script>
+  <script src="paper-library.js?v=5" defer></script>
   <script src="project-storage.js?v=1" defer></script>
   <script src="editor-controls.js?v=1" defer></script>
-  <script src="studio.js?v=22" defer></script>
+  <script src="studio.js?v=24" defer></script>
   <script src="document-image-editor.js?v=1" defer></script>
   <script src="math-editor.js?v=2" defer></script>
   <script src="notebooks.js?v=3" defer></script>
   <script src="document-export.js?v=2" defer></script>
-  <script src="studio-backup.js?v=4" defer></script>
+  <script src="studio-backup.js?v=5" defer></script>
   <script src="studio-install.js?v=1" defer></script>
   <script src="studio-commands.js?v=4" defer></script>
 </head>
@@ -60,7 +60,7 @@
         <a href="#inicio">Início</a><a href="#funcionalidades">Funcionalidades</a>
         <a href="#como-funciona">Como funciona</a><a href="#modelos">Modelos</a><a href="#sobre">Sobre</a>
       </nav>
-      <button type="button" class="theme-toggle" aria-pressed="false">Tema escuro</button>
+      <button type="button" class="theme-toggle studio-icon-button marketing-theme" aria-label="Tema escuro" title="Tema escuro" aria-pressed="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 15a8 8 0 0 1-11-11 8.5 8.5 0 1 0 11 11z"/></svg></button>
       <a class="button primary start" href="#studio">Começar gratuitamente</a>
     </div>
   </header>
@@ -71,14 +71,14 @@
         <h1 id="heroTitle">O futuro da escrita tem <em>a sua letra.</em></h1>
         <p>Transforme sua caligrafia em uma experiência digital personalizada. Crie documentos, anotações e textos com sua própria identidade.</p>
         <div class="actions">
-          <a class="button primary" href="#step1">Criar minha caligrafia</a>
-          <a class="button" href="#demonstracao">Experimentar agora</a>
+          <a class="button primary" href="#demonstracao">Experimentar agora</a>
+          <a class="button" href="#step1">Criar minha caligrafia</a>
         </div>
       </div>
       <div class="studio-demo" id="demonstracao">
         <div class="demo-top"><h2>Do digital ao manuscrito</h2><span>Fonte de exemplo</span></div>
         <div class="demo-grid">
-          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="3">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
+          <label for="demoText">Texto digital<textarea id="demoText" maxlength="180" rows="2">Escrever é dar forma ao pensamento. Cada palavra carrega um pouco de quem a escreveu.</textarea></label>
           <div class="demo-options">
             <label>Papel <select id="demoPaperStyle"><option value="lined">Pautado</option><option value="plain">Liso</option><option value="grid">Quadriculado</option></select></label>
             <label>Tinta <select id="demoInk"><option value="navy">Azul escuro</option><option value="black">Preto</option><option value="darkgreen">Verde escuro</option></select></label>
@@ -86,7 +86,6 @@
           <div class="demo-result"><p>Prévia manuscrita</p><div id="demoPaper" aria-hidden="true"></div></div>
           <button class="primary" type="button" id="openDemoEditor">Abrir texto no editor</button>
         </div>
-        <p class="note">Edite o texto para testar a prévia. Suas fotos são processadas no aparelho.</p>
       </div>
     </section>
     <section class="marketing-section" id="funcionalidades"><h2>Ferramentas para escrever do seu jeito</h2>
@@ -103,9 +102,9 @@
     </section>
     <section class="marketing-section" id="modelos"><h2>Escolha seu papel</h2>
       <div class="feature-grid paper-links">
-        <a class="lobby-option" data-pattern="plain" data-lobby-model="a4" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>A4 lisa</strong></a>
-        <a class="lobby-option" data-pattern="lined" data-lobby-model="college" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Caderno universitário</strong></a>
-        <a class="lobby-option" data-pattern="grid" data-lobby-model="grid" href="#step1"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Papel quadriculado</strong></a>
+        <a class="lobby-option" data-pattern="plain" data-lobby-model="a4" href="#step2"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>A4 lisa</strong></a>
+        <a class="lobby-option" data-pattern="lined" data-lobby-model="college" href="#step2"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Caderno universitário</strong></a>
+        <a class="lobby-option" data-pattern="grid" data-lobby-model="grid" href="#step2"><span class="lobby-thumbnail" aria-hidden="true"></span><strong>Papel quadriculado</strong></a>
       </div><a class="button" href="#biblioteca">Ver biblioteca de modelos</a>
     </section>
     <section class="marketing-section about" id="sobre"><h2>Sobre o Traço Studio</h2><p>O Traço reúne digitalização de caligrafia, edição de texto e modelos de papel em um estúdio que você pode usar sem criar uma conta.</p>
@@ -166,15 +165,21 @@
     <section id="projectPanel" class="studio-panel" aria-labelledby="projectTitle" hidden>
       <div class="project-panel-heading">
         <h2 id="projectTitle">Meus projetos</h2>
+        <div class="project-heading-actions">
+        <button type="button" id="newProjectFolder" hidden>Nova pasta</button>
         <button type="button" id="projectTrashToggle" aria-pressed="false" hidden>Lixeira</button>
         <a id="allProjects" href="#projetos" hidden>Ver todos</a>
+        </div>
       </div>
       <div id="projectFilters" class="project-filters" hidden>
         <label>Buscar projetos <input type="search" id="projectSearch" placeholder="Nome ou conteúdo"></label>
         <label>Ordenar por <select id="projectSort"><option value="recent">Última edição</option><option value="name">Nome</option></select></label>
         <label>Pasta <select id="projectFolderFilter"><option value="">Todas as pastas</option></select></label>
         <label class="project-favorite-filter"><input type="checkbox" id="projectFavoritesOnly"> Só favoritos</label>
-        <label>Visualização <select id="projectView"><option value="grid">Grade</option><option value="list">Lista</option></select></label>
+        <div id="projectView" class="project-view-picker" role="group" aria-label="Visualização dos projetos">
+          <button type="button" data-view="grid" aria-label="Visualizar em grade" title="Grade" aria-pressed="true"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+          <button type="button" data-view="list" aria-label="Visualizar em lista" title="Lista" aria-pressed="false"><svg class="studio-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+        </div>
       </div>
       <p class="visually-hidden" id="projectResults" role="status"></p>
       <p class="note" id="projectManagementStatus" role="status"></p>
@@ -350,7 +355,7 @@
         <button type="button" id="redoText" disabled>Refazer texto</button>
         <button type="button" id="importText">Importar TXT</button>
         <button type="button" id="editorInsertImage" hidden>Inserir imagem</button>
-        <button type="button" class="primary" id="editorExport" hidden>Exportar</button>
+        <span id="editorExportSlot" hidden></span>
         <input id="importTextFile" type="file" accept=".txt,text/plain" hidden>
         <p id="importTextStatus" class="note" role="status"></p>
       </div>
@@ -648,6 +653,12 @@
         <div id="inlineEditorProperties">
         <div id="editorSettings">
         <h3 class="personalize-title">Personalizar documento</h3>
+        <div class="editor-font-picker">
+          <label for="editorFontChoice">Caligrafia</label>
+          <select id="editorFontChoice"></select>
+          <button type="button" id="applyEditorFont">Usar caligrafia</button>
+          <p id="editorFontStatus" class="note" role="status"></p>
+        </div>
         <div id="visualEditorControls" hidden></div>
 
         <div class="settings">
@@ -809,7 +820,7 @@
       <div class="actions">
         <button type="button" id="png">Baixar PNG</button>
         <button type="button" class="primary" id="print">Salvar PDF</button>
-        <button type="button" id="openExportOptions">Mais opções de exportação</button>
+        <span id="previewExportSlot"><button type="button" id="openExportOptions">Mais opções de exportação</button></span>
       </div>
     </div>
     <nav class="actions page-navigation" id="pageNavigation" aria-label="Páginas do documento" hidden>
@@ -834,12 +845,30 @@
       <div id="pages" role="group" aria-label="Páginas geradas"></div>
     </div>
   </section>
-  <aside id="editorProperties" aria-label="Propriedades do documento" hidden></aside>
+  <aside id="editorProperties" aria-label="Propriedades do documento" hidden>
+    <details class="editor-panel-sizing">
+      <summary>Largura dos painéis</summary>
+      <label>Texto <input id="editorTextWidth" type="range" min="80" max="130" value="100"></label>
+      <label>Propriedades <input id="editorPropertiesWidth" type="range" min="80" max="120" value="100"></label>
+    </details>
+  </aside>
 
   </div>
 </main>
 
 </div>
+<dialog id="projectFolderDialog" aria-labelledby="projectFolderTitle">
+  <form id="projectFolderForm">
+    <h2 id="projectFolderTitle">Nova pasta</h2>
+    <label for="projectFolderName">Nome da pasta</label>
+    <input id="projectFolderName" required maxlength="60" autocomplete="off">
+    <p id="projectFolderError" class="note" role="status"></p>
+    <div class="actions">
+      <button type="submit" class="primary">Criar pasta</button>
+      <button type="button" id="closeProjectFolder">Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="projectManagement" aria-labelledby="projectManagementTitle">
   <form id="projectManagementForm">
     <h2 id="projectManagementTitle">Gerenciar projeto</h2>

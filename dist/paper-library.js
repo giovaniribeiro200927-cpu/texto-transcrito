@@ -216,6 +216,15 @@
     ['planning', 'Planejamento semanal', {paper:'grid', pageOrientation:'landscape', rulingSpacing:'12', rulingColor:'green'}],
   ]) paperCard({id, name, settings: normalizeSettings(settings)});
 
+  for (const link of document.querySelectorAll('#modelos [data-lobby-model]')) {
+    const id = link.dataset.lobbyModel;
+    const model = {id, settings: normalizeSettings({pageModel: id, paper: pageModels[id].ruling})};
+    const thumbnail = link.querySelector('.lobby-thumbnail');
+    thumbnail.classList.add('paper-thumbnail');
+    thumbnails.set(thumbnail, model);
+    thumbnailObserver.observe(thumbnail);
+  }
+
   function refreshCustomCards() {
     for (const card of grid.querySelectorAll('[data-item^="custom-"]')) {
       const thumbnail = card.querySelector('.paper-thumbnail');
