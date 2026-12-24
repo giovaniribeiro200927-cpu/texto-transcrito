@@ -37,6 +37,7 @@ const studioProjects = (() => {
   }
   const compact = matchMedia('(max-width: 719px)');
   const studioMenu = document.querySelector('[data-menu="studioNav"]');
+  for (const link of byId('studioNav').querySelectorAll('a')) link.title = link.textContent.trim();
   function syncMenu() { setMenu(studioMenu, !compact.matches); }
   compact.addEventListener('change', syncMenu);
   syncMenu();
@@ -48,6 +49,10 @@ const studioProjects = (() => {
   }
 
   for (const button of menus) button.onclick = () => {
+    if (button === studioMenu && byId('studioLayout').matches('.wide-editing[data-menu="expanded"]:not(.editor-full-menu)')) {
+      byId('studioLayout').classList.add('editor-full-menu');
+      return;
+    }
     const expanded = button.getAttribute('aria-expanded') !== 'true';
     setMenu(button, expanded);
     if (button === studioMenu && compact.matches) {
@@ -628,6 +633,54 @@ const studioProjects = (() => {
   const propertyPanel = byId('editorProperties');
   const editorSettings = byId('editorSettings');
   const workspace = byId('workspace');
+  const editorFontChoice = byId('editorFontChoice');
+  const editorFontStatus = byId('editorFontStatus');
+
+  function refreshEditorFonts() {
+    const previous = editorFontChoice.value;
+    editorFontChoice.replaceChildren(new Option('Fonte de exemplo · Caveat', 'example'));
+    for (const {name} of savedFonts()) editorFontChoice.add(new Option(name, `saved:${name}`));
+    if ([...editorFontChoice.options].some(option => option.value === previous)) editorFontChoice.value = previous;
+  }
+
+  byId('applyEditorFont').onclick = async event => {
+    const button = event.currentTarget;
+    if (editorFontChoice.value === 'example') {
+      if (glyphs.size && !window.confirm('Trocar a caligrafia deste documento pela fonte de exemplo?')) return;
+      clearActiveHandwriting();
+      render();
+      document.dispatchEvent(new Event('traco:glyphs'));
+      editorFontStatus.textContent = 'Fonte de exemplo aplicada.';
+      return;
+    }
+    const name = editorFontChoice.value.slice('saved:'.length);
+    showSavedFonts(name);
+    if (savedFont.value !== name) {
+      refreshEditorFonts();
+      editorFontStatus.textContent = 'Essa caligrafia não está mais salva.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      await loadFont.onclick();
+      editorFontStatus.textContent = fontStatus.textContent;
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const exportOptions = byId('openExportOptions');
+  const fullEditorSlots = {
+    export: byId('editorExportSlot'),
+    preview: byId('previewExportSlot'),
+  };
+  for (const [id, token] of [['editorTextWidth', '--editor-text-width'], ['editorPropertiesWidth', '--editor-properties-width']]) {
+    byId(id).addEventListener('input', event => {
+      const percent = Number(event.target.value);
+      workspace.style.setProperty(token, `${percent / 100}fr`);
+    });
+  }
+
   function syncEditorLayout() {
     const editing = ['step2', 'personalizar', 'documento'].includes(lastRoute);
     const sidePanel = editing && wideEditor.matches;
@@ -635,12 +688,18 @@ const studioProjects = (() => {
     if (editorSettings.parentElement !== destination) destination.append(editorSettings);
     propertyPanel.hidden = !sidePanel;
     workspace.classList.toggle('editor-workbench', sidePanel);
-    byId('editorExport').hidden = !sidePanel;
+    byId('studioLayout').classList.toggle('wide-editing', sidePanel);
+    const exportSlot = sidePanel ? fullEditorSlots.export : fullEditorSlots.preview;
+    if (exportOptions.parentElement !== exportSlot) {
+      exportSlot.append(exportOptions);
+      exportOptions.textContent = sidePanel ? 'Exportar' : 'Mais opções de exportação';
+      exportOptions.classList.toggle('primary', sidePanel);
+    }
+    fullEditorSlots.export.hidden = !sidePanel;
     byId('editorInsertImage').hidden = !sidePanel;
   }
 
   wideEditor.addEventListener('change', syncEditorLayout);
-  byId('editorExport').onclick = () => byId('openExportOptions').click();
   byId('editorInsertImage').onclick = () => {
     byId('documentImagesPanel').open = true;
     byId('insertDocumentImage').click();
@@ -666,8 +725,10 @@ const studioProjects = (() => {
       setMenu(document.querySelector('[data-menu="marketingNav"]'), false);
       if (compact.matches) setMenu(studioMenu, false);
     }
+    if (!['step2', 'personalizar', 'documento'].includes(route)) byId('studioLayout').classList.remove('editor-full-menu');
     lastRoute = route;
     syncEditorLayout();
+    if (['step2', 'personalizar', 'documento'].includes(route)) refreshEditorFonts();
     if (landing) {
       const target = route && route !== 'inicio' ? byId(route) : byId('landingMain');
       if (route && route !== 'inicio') target?.scrollIntoView();

@@ -74,3 +74,9 @@ O INP de campo requer uso real e permanece sem medição. Os resultados sobre o 
 Os testes Axe incluem a central de comandos, a lixeira e o editor em três colunas, com as regras WCAG 2.2 AA disponíveis na ferramenta. A suíte de Studio verifica que abrir a landing não desenha as miniaturas da biblioteca. As verificações automatizadas não substituem leitores de tela em aparelhos físicos.
 
 Os 11 roteiros passaram em Chromium, incluindo 15 auditorias Axe. O roteiro de falhas de armazenamento, recuperação, exportação e CSP passou em WebKit. O Firefox headless falhou ao iniciar no ambiente Cloud, com erro de compositor. A execução em Firefox e leitores de tela e câmeras em aparelhos físicos permanecem pendentes.
+
+## Acabamento da página inicial e do editor
+
+A demonstração ganhou uma composição mais baixa e a ação Experimentar agora recebeu destaque. As amostras de papel na página inicial são geradas pelo Canvas e levam ao editor com o formato escolhido.
+
+A partir de 1.280 px, a navegação começa como uma faixa de ícones e pode ser expandida pelo botão de menu. A barra de edição fica fixa no topo enquanto se trabalha. Escrita, prévia e propriedades têm rolagem própria. A largura de escrita e propriedades pode ser ajustada no painel. O seletor de caligrafia usa a biblioteca local e a mesma lógica de carregamento do assistente. As opções avançadas de exportação usam um único controle, reposicionado de acordo com a largura da tela.
