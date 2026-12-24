@@ -1,7 +1,7 @@
 const prefix = `traco-studio:${self.registration.scope}:`;
-const cacheName = `${prefix}v23`;
+const cacheName = `${prefix}v24`;
 const shell = [
-  'privacidade.html', 'caveat-latin.woff2', 'inter-latin.woff2', 'style.css?v=11', 'studio.css?v=26', 'traco.svg',
+  'privacidade.html', 'caveat-latin.woff2', 'inter-latin.woff2', 'style.css?v=11', 'studio.css?v=27', 'traco.svg',
   'manifest.webmanifest', 'traco-192.png', 'traco-512.png', 'traco-maskable.png',
   'handwriting.js?v=5', 'grid-detection.js?v=1', 'letter-variation.js?v=1',
   'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=37', 'calibration.js?v=3', 'paper-library.js?v=4',
