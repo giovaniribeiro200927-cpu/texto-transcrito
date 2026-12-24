@@ -6,7 +6,7 @@ const shell = [
   'handwriting.js?v=5', 'grid-detection.js?v=1', 'letter-variation.js?v=1',
   'math-layout.js?v=2', 'document-images.js?v=1', 'app.js?v=37', 'calibration.js?v=3', 'paper-library.js?v=4',
   'project-storage.js?v=1', 'editor-controls.js?v=1', 'studio.js?v=22', 'document-image-editor.js?v=1', 'math-editor.js?v=2', 'notebooks.js?v=3',
-  'document-export.js?v=2', 'studio-backup.js?v=4', 'studio-install.js?v=1', 'studio-commands.js?v=3',
+  'document-export.js?v=2', 'studio-backup.js?v=4', 'studio-install.js?v=1', 'studio-commands.js?v=4',
 ];
 const scope = new URL(self.registration.scope);
 const appURL = new URL('index.html', scope);

@@ -66,7 +66,12 @@
   query.addEventListener('input', render);
   dialog.addEventListener('keydown', event => {
     if (event.isComposing) return;
-    if (event.key === 'Escape') event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      dialog.close();
+      return;
+    }
     const buttons = [...results.querySelectorAll('button:enabled')];
     if (!buttons.length) return;
     const index = buttons.indexOf(document.activeElement);
